@@ -71,9 +71,14 @@ Full diagnosis and the scripts that produced it: [diagnostics/](diagnostics/).
 | [docs/LITERATURE_SURVEY_AND_SOTA.md](docs/LITERATURE_SURVEY_AND_SOTA.md) | 2026 SOTA survey and honest novelty assessment |
 | [docs/DESIGN_AND_PROTOCOL.md](docs/DESIGN_AND_PROTOCOL.md) | frozen design rationale and evaluation protocol |
 
-Headline ablation: **dropping stage 1 keeps accuracy (0.437 vs 0.438 trigger macro F1), removes every zero-F1 answer,
-and halves both generation calls and latency (8.6 s vs 17.3 s).** Running the *original, unmodified* reader on the
-cascade's augmented evidence scores 0.466 — so the gain comes from finding the missing document, not from prompting.
+Headline ablations, both measured on all three cohorts:
+
+* **Dropping the stage-1 re-read halves the cost** (3.4 → 1.7 generation calls, 19.9 s → 10.4 s per trigger) for a
+  small accuracy cost (end-to-end macro F1 0.630 → 0.627 and 0.614 → 0.609 on seeds 43 and 44). Stage 2 only is the
+  efficient default; the full cascade is the accuracy-maximising variant.
+* **The gain comes from the evidence, not the prompt.** Running the *original, unmodified* reader on the cascade's
+  augmented evidence scores 0.466 trigger macro F1, as good as the new grounded reader (0.438). The grounded reader
+  contributes precision, not recall.
 
 ---
 

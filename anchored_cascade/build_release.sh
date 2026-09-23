@@ -48,8 +48,9 @@ cp "$SRC/$PKG/COMPARISON_TABLE.md"           "$DEST/docs/"
 cp "$SRC/$PKG/reports/Multi hop RAG recovery SOTA survey.md" "$DEST/docs/LITERATURE_SURVEY_AND_SOTA.md"
 cp "$SRC/RECOVER_CONDITIONAL_FALSE_ABSTENTION_FINAL/RESEARCH_PROTOCOL.md" "$DEST/docs/PRIOR_RESEARCH_PROTOCOL.md"
 cp "$SRC/RECOVER_CONDITIONAL_FALSE_ABSTENTION_FINAL/LITERATURE_MATRIX.md" "$DEST/docs/PRIOR_LITERATURE_MATRIX.md"
-mkdir -p "$DEST/docs/research_notes"
-cp "$SRC/$PKG/research_notes/Multi hop RAG recovery SOTA survey/"*.md "$DEST/docs/research_notes/"
+# NOTE: the raw literature-survey working notes (research_notes/) are deliberately NOT released.
+# They are internal records containing citations the survey flagged as unverified.
+# They stay on the server at $PKG/research_notes/.
 
 # ----------------------------------------------------------------- diagnostics
 mkdir -p "$DEST/diagnostics"

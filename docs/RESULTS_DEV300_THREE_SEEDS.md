@@ -78,10 +78,12 @@ questions while issuing no retrieval call at all.
 
 Readings:
 
-1. **Stage 1 does not earn its cost.** Re-reading the same evidence recovers 9 of 94 on its own, and its trigger-subset
-   score is *not* better than CURRENT_RECOVER (delta −0.057, CI includes zero). Removing it keeps accuracy identical
-   (0.437 vs 0.438), removes every zero-F1 answer, halves the generation calls and halves latency. **Stage 2 only is
-   the configuration to publish.**
+1. **Stage 1 buys a little accuracy at roughly double the cost.** Re-reading the same evidence recovers only 9 of 94
+   triggers on its own, and its trigger-subset score is *not* better than CURRENT_RECOVER (delta −0.057, CI includes
+   zero). Dropping it halves generation calls and latency for a small accuracy cost, measured on all three cohorts in
+   §3b below. On the 94-trigger sample the two configurations were indistinguishable (0.437 vs 0.438) and stage-2-only
+   produced no zero-F1 answers at all; **that particular result did not replicate on the larger cohorts**, so the
+   honest statement is a cost/accuracy trade-off, not a free win.
 2. **The gain is evidence, not prompting.** The archived answer agent, run unchanged on the cascade's augmented
    evidence, scores 0.466 — as good as or better than the new reader. The contribution is finding the missing hop, not
    the new prompt. The grounded reader's value is precision (it rejects ungrounded answers) rather than recall.
@@ -92,6 +94,28 @@ Readings:
    MuSiQue.
 5. **The yes/no verification call is harmful as implemented** (0.438 → 0.214). It rejects correct answers at a high
    rate. Do not ship it; if answer precision must be raised, use an entailment model rather than a second gemma4 call.
+
+### 3b. Stage-2-only versus the full cascade on all three cohorts
+
+The ablation table above is the 94-trigger sample. Repeating the comparison on every cohort:
+
+| Cohort | Metric | Full cascade (stages 1+2) | Stage 2 only | Cost, full → stage 2 only |
+|---|---|---:|---:|---|
+| live 94 triggers | trigger macro F1 | 0.4376 | 0.4367 | 3.35 → 1.56 gen calls, 17.3 → 8.6 s |
+| seed 42, 302 triggers | trigger macro F1 | 0.3895 | 0.3658 | 3.47 → 1.68 gen calls, 19.9 → 10.4 s |
+| seed 43, 900 questions | end-to-end macro F1 | 0.6303 | 0.6270 | — |
+| seed 44, 900 questions | end-to-end macro F1 | 0.6138 | 0.6091 | — |
+
+Zero-F1 answers among admitted recoveries: live 94 — 2 (full) vs 0 (stage 2 only); seed 42 — 13 vs 11;
+seed 43 — 14 vs 8; seed 44 — 17 vs 14. Stage 2 only is consistently at least as precise, but the "zero wrong answers"
+figure was specific to the small sample.
+
+**Recommendation.** Report stage-2-only as the efficient default: it costs about half the generation calls and half the
+latency for a loss of roughly 0.02 trigger macro F1 and 0.004 end-to-end macro F1, and it is never less precise. Report
+the full cascade as the accuracy-maximising variant. Both beat every baseline by a wide margin.
+
+End-to-end, stage 2 only: seed 43 macro F1 0.6270 (+0.1170 over backbone, CI [0.0975, 0.1371]), seed 44 0.6091
+(+0.1139, CI [0.0946, 0.1334]).
 
 ## 4. Where the remaining abstentions are
 
