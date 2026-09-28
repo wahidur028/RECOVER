@@ -11,18 +11,21 @@ documents the first pass selected, ranks the remaining already-retrieved candida
 the question *and* the incumbent evidence, adds the top one or two, and re-reads. It issues **zero new retrieval
 calls** and cannot change an answer the system was willing to give.
 
-| | Macro F1 (mean of 3 seeds, 900 questions each) | Unanswered |
-|---|---:|---:|
-| BGE-M3 hybrid + cross-encoder rerank (backbone) | 0.505 | 296 / 900 |
-| Prior beam-search recovery branch | 0.557 (seed 42) | 243 / 900 |
-| **Anchored Recovery Cascade** | **0.617** | **172 / 900** |
+**Held-out test, three disjoint cohorts of 1,500 questions each (4,500 total), drawn from questions never used
+to develop the method:**
 
-Per triggered question the cascade uses **0 retrieval calls** (against 231–416 for the beam-search branch), about
-11 cross-encoder pairs, and 1.6 generation calls in its recommended configuration.
+| | Macro F1 | Unanswered | Non-abstaining answers changed |
+|---|---:|---:|---:|
+| BGE-M3 hybrid + cross-encoder rerank (backbone) | 0.497 | 1517 / 4500 | — |
+| **Local Evidence Repair** | **0.614** (+0.118, every CI excludes zero) | **895 / 4500** | **0** |
 
-> **Status: development results.** All cohorts here are development data reused from earlier work on this project.
-> No untouched test set has been run. Read [docs/DESIGN_AND_PROTOCOL.md](docs/DESIGN_AND_PROTOCOL.md) §6 before
-> citing any number.
+Per triggered question: **0 retrieval calls**, 10.5 cross-encoder pairs, 1.6 generation calls. Against a prior
+global evidence-set search on the same abstentions, trigger F1 rises 0.189 → 0.394 while 231 retrieval calls
+become none. The method reaches 88.9% of the oracle ceiling at k=2 and 97.4% at k=4.
+
+> **Status.** The held-out test is complete and replicates the development estimate (+0.112 predicted, +0.118
+> measured). Read [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) §13 for exactly which claims the evidence
+> supports, and §6.2 for the exposure disclosure that must accompany them.
 
 ---
 
@@ -65,7 +68,9 @@ Full diagnosis and the scripts that produced it: [diagnostics/](diagnostics/).
 
 | Document | Contents |
 |---|---|
-| [docs/RESULTS_DEV300_THREE_SEEDS.md](docs/RESULTS_DEV300_THREE_SEEDS.md) | headline results, all ablations, cost |
+| [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) | **start here** — full technical report written as the source for a manuscript |
+| [docs/RESULTS_HELDOUT_TEST.md](docs/RESULTS_HELDOUT_TEST.md) | held-out test: all seven result tables |
+| [docs/RESULTS_DEV300_THREE_SEEDS.md](docs/RESULTS_DEV300_THREE_SEEDS.md) | development results, all ablations, cost |
 | [docs/RESULTS_PER_DATASET.md](docs/RESULTS_PER_DATASET.md) | HotpotQA / 2Wiki / MuSiQue breakdown with per-dataset CIs |
 | [docs/COMPARISON_TABLE.md](docs/COMPARISON_TABLE.md) | every cached baseline vs the cascade, three seeds |
 | [docs/LITERATURE_SURVEY_AND_SOTA.md](docs/LITERATURE_SURVEY_AND_SOTA.md) | 2026 SOTA survey and honest novelty assessment |

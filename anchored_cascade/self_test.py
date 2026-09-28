@@ -78,6 +78,59 @@ def test_tnorm():
     assert tnorm("Occhio, Malocchio!") == "occhio malocchio"
 
 
+def test_rank_modes():
+    """Every ablation mode must pick the documents its definition promises."""
+    inc = [Doc("Film A", "Film A is a 1930 film directed by James Cruze."),
+           Doc("Film B", "Film B was directed by John Sturges.")]
+    pool = inc + [Doc("James Cruze", "James Cruze (1884-1942) was an American director."),
+                  Doc("Zebra", "unrelated text"),
+                  Doc("John Sturges", "John Sturges (1910-1992) was a director.")]
+    q = "Which film has the director born first, Film A or Film B?"
+    rr = FakeReranker({"Zebra": 9.0, "James Cruze": 1.0, "John Sturges": 2.0})
+
+    # conditioning changes the query, not the ranking rule
+    ev = LocalHopCompleter(rr, mode="ce_evidence").complete(q, inc, pool, 1)
+    assert "Already known:" in ev.query and ev.added[0].source_doc_id == "Zebra"
+    qo = LocalHopCompleter(rr, mode="ce_question").complete(q, inc, pool, 1)
+    assert qo.query == q and qo.added[0].source_doc_id == "Zebra"
+
+    # link modes override the score
+    lk = LocalHopCompleter(rr, mode="ce_question_link").complete(q, inc, pool, 2)
+    assert {d.source_doc_id for d in lk.added} == {"John Sturges", "James Cruze"}
+
+    # link_only uses no cross-encoder at all
+    lo = LocalHopCompleter(rr, mode="link_only").complete(q, inc, pool, 2)
+    assert lo.cross_encoder_pairs == 0
+    assert {d.source_doc_id for d in lo.added} == {"John Sturges", "James Cruze"}
+
+    # random is deterministic per seed and never returns an incumbent
+    r1 = LocalHopCompleter(rr, mode="random", seed=7).complete(q, inc, pool, 2)
+    r2 = LocalHopCompleter(rr, mode="random", seed=7).complete(q, inc, pool, 2)
+    assert [d.source_doc_id for d in r1.added] == [d.source_doc_id for d in r2.added]
+    assert r1.cross_encoder_pairs == 0
+    assert not any(d.source_doc_id in {"Film A", "Film B"} for d in r1.added)
+
+    # oracle puts gold first and refuses to run without labels
+    orc = LocalHopCompleter(rr, mode="oracle").complete(q, inc, pool, 1, gold_doc_ids={"James Cruze"})
+    assert orc.added[0].source_doc_id == "James Cruze"
+    try:
+        LocalHopCompleter(rr, mode="oracle").complete(q, inc, pool, 1)
+        raise AssertionError("oracle must refuse to run without gold")
+    except ValueError:
+        pass
+
+    # every mode is monotone: it can only ever add
+    for m in ("ce_evidence_link", "ce_evidence", "ce_question_link", "ce_question", "link_only", "random"):
+        r = LocalHopCompleter(rr, mode=m).complete(q, inc, pool, 2)
+        assert not any(d.source_doc_id in {"Film A", "Film B"} for d in r.added), m
+
+    try:
+        LocalHopCompleter(rr, mode="nonsense")
+        raise AssertionError("unknown mode must raise")
+    except ValueError:
+        pass
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -22,7 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from hop_completion import LocalHopCompleter, tnorm  # noqa: E402
+from hop_completion import MODES, NEEDS_GOLD, LocalHopCompleter, tnorm  # noqa: E402
 from reader import GroundedReader, is_not_found  # noqa: E402
 
 
@@ -48,6 +48,10 @@ def parse_args():
     p.add_argument("--verify", action="store_true")
     p.add_argument("--no-retry", action="store_true")
     p.add_argument("--no-link-first", action="store_true")
+    p.add_argument("--rank-mode", choices=MODES, default="ce_evidence_link",
+                   help="how stage 2 ranks the unused pool; see hop_completion.py")
+    p.add_argument("--oracle-gold-file", action="append", default=[],
+                   help="DATASET=PATH. ONLY for --rank-mode oracle; stamps gold_used=true in the manifest")
     p.add_argument("--ollama-model", default="gemma4:latest")
     p.add_argument("--ollama-base-url", default="http://localhost:11434")
     p.add_argument("--reranker-model", default="models/hf/bge-reranker-v2-m3-complete")
@@ -108,6 +112,7 @@ def main() -> int:
             "root": str(root), "manifest": str(args.manifest), "dataset_files": {k: str(v) for k, v in dataset_files.items()},
             "stages": sorted(stages), "k_add": args.k_add, "reader": args.reader, "verify": args.verify,
             "retry": not args.no_retry, "link_first": not args.no_link_first,
+            "rank_mode": args.rank_mode, "gold_used": args.rank_mode in NEEDS_GOLD,
             "ollama_model": args.ollama_model, "reranker_model": args.reranker_model, "seed": args.seed,
             "trigger_source": "frozen manifest of backbone NOT_FOUND triggers; gold never loaded",
             "incumbent_evidence_policy": "never removed (monotone augmentation)",
@@ -119,7 +124,21 @@ def main() -> int:
         reader = GroundedReader(client, legacy, verify=args.verify, allow_retry=not args.no_retry)
         extractor = HeuristicSupportUnitExtractor(verbose=False)
         reranker = ManualCrossEncoderReranker(model_name=str(root / args.reranker_model), device=args.reranker_device, batch_size=16)
-        completer = LocalHopCompleter(reranker, link_first=not args.no_link_first)
+        completer = LocalHopCompleter(reranker, link_first=not args.no_link_first,
+                                      mode=args.rank_mode, seed=args.seed)
+        gold_docs: dict = {}
+        if args.rank_mode in NEEDS_GOLD:
+            if not args.oracle_gold_file:
+                raise ValueError(f"--rank-mode {args.rank_mode} requires --oracle-gold-file")
+            from cessa_phase1.evaluation.benchmark_loader import load_benchmark as _lb
+            for spec in args.oracle_gold_file:
+                ds, path = spec.split("=", 1)
+                pp = Path(path)
+                for e in _lb(ds, pp if pp.is_absolute() else root / pp):
+                    gold_docs[(ds, str(e.example_id))] = {tnorm(x) for x in (e.supporting_facts or [])}
+            print(f"ORACLE MODE: gold supporting documents loaded for {len(gold_docs)} questions", flush=True)
+        elif args.oracle_gold_file:
+            raise ValueError("--oracle-gold-file is only valid with --rank-mode oracle")
 
         gen_counter = {"n": 0}
         orig_generate = OllamaClient.generate
@@ -160,6 +179,7 @@ def main() -> int:
                    "incumbent_doc_ids": [d.source_doc_id for d in incumbents], "pool_size": len(e.context_docs),
                    "answer_type": answer_type, "question_family": family, "comparator": m.get("comparator", {}),
                    "reader": args.reader, "stages_enabled": sorted(stages), "k_add": args.k_add,
+                   "rank_mode": args.rank_mode,
                    "stage1": None, "stage2": None, "final_answer": "NOT_FOUND", "final_stage": 0,
                    "total_generation_calls": 0, "total_cross_encoder_pairs": 0, "total_retrieval_calls": 0, "total_latency_ms": 0.0}
             final = "NOT_FOUND"; stage_of_final = 0
@@ -170,12 +190,14 @@ def main() -> int:
                 if not is_not_found(ans):
                     final, stage_of_final = ans, 1
             if 2 in stages and is_not_found(final):
-                hop = completer.complete(e.question, incumbents, e.context_docs, args.k_add)
+                hop = completer.complete(e.question, incumbents, e.context_docs, args.k_add,
+                                         gold_doc_ids=gold_docs.get(key))
                 docs = list(incumbents) + list(hop.added)
                 ans, meta = read_with(args.reader, ctx, docs, answer_type, family)
                 row["stage2"] = {"answer": ans, "doc_ids": [d.source_doc_id for d in docs], "added_doc_ids": [d.source_doc_id for d in hop.added],
                                  "ranked_pool_ids": hop.ranked_ids, "linked_ids": hop.linked_ids,
-                                 "cross_encoder_pairs": hop.cross_encoder_pairs, "hop_latency_ms": hop.latency_ms, **meta}
+                                 "cross_encoder_pairs": hop.cross_encoder_pairs, "hop_latency_ms": hop.latency_ms,
+                                 "rank_mode": hop.mode, "scores": hop.scores, **meta}
                 row["total_generation_calls"] += meta["generation_calls"]; row["total_cross_encoder_pairs"] += hop.cross_encoder_pairs
                 row["total_latency_ms"] += meta["latency_ms"] + hop.latency_ms
                 if not is_not_found(ans):
