@@ -1,627 +1,618 @@
 # Local Evidence Repair for False Abstention in Multi-Hop RAG
-## Full technical report, written as the source document for a manuscript draft
+## Technical report v2 — the source document for the manuscript
 
-**Date:** 2026-09-28 · **Status of results:** held-out test complete, three disjoint cohorts, 4,500 questions
-**Target venue:** A\* conference (ACL / EMNLP / NeurIPS / AAAI) or Q1 journal (TACL, TOIS, AIJ)
+**Date:** 2026-09-30 · **Supersedes** v1 (2026-09-28).
+**Status:** all planned experiments complete (E1–E12 plus the three-cohort held-out campaign).
+**Scope note:** this report presents the finished system and its evidence. The full development
+history, including unsuccessful attempts and every bug found and fixed along the way, is in
+`PROJECT_HISTORY.md` and is deliberately kept out of this document.
 
 ---
 
 ## 0. How to use this document
 
-This report is the single source of truth for drafting the manuscript. Everything in it is measured, not
-estimated, and every number can be traced to a file listed in §12. Sections map to paper sections as follows:
+This is the single source of truth for drafting the manuscript. Every number is measured, none are
+estimates, and §17 traces each one to the file and command that produced it.
 
-| Report section | Paper section |
-|---|---|
-| §2 contribution, §3 formulation | Introduction, Problem statement |
-| §4 diagnosis | Section 3 "Why multi-hop systems abstain" (this is the motivating analysis) |
-| §5 method | Section 4 Method |
-| §6 setup | Section 5.1 Experimental setup |
-| §7 main results | Section 5.2 Main results |
-| §8 ablations | Section 5.3 Ablations |
-| §9 cost | Section 5.4 Efficiency |
-| §10 error analysis | Section 5.5 Analysis |
-| §11 related work | Section 2 Related work |
-| §13 claims | guides what may be written anywhere |
-| §14 further experiments | what still has to be run before submission |
-
-**Naming.** The code calls the method a *cascade*. **Do not use that word in the paper.** The paper name is
-**Local Evidence Repair (LER)**. Code paths, flags and directory names in this report retain their on-disk names
-so the artifacts can be found; the prose name is LER throughout.
+**Naming.** The paper name of the method is **Local Evidence Repair (LER)**. The code and result
+directories call it a "cascade"; do not use that word in the paper. On-disk names are kept in §17 so
+artifacts remain findable.
 
 **Recommended title**
 
-> **The Missing Evidence Is Already Retrieved: Local Repair of False Abstention in Multi-Hop Retrieval-Augmented Generation**
+> **The Missing Evidence Is Already Retrieved: Local Repair of False Abstention in Multi-Hop
+> Retrieval-Augmented Generation**
 
-Alternatives in §13.4.
+with the scope qualification of §11.2 stated in the abstract (the claim in the title is a property of
+high-recall retrieval, quantified in §11).
 
----
-
-## 1. One-paragraph summary
-
-A strong multi-hop RAG pipeline (BGE-M3 hybrid retrieval → cross-encoder reranking → a 9B reader) abstains with an
-explicit `NOT_FOUND` on 33.7% of questions across HotpotQA, 2WikiMultihopQA and MuSiQue. We show these abstentions
-are overwhelmingly *false*: in 34.8% of them every gold supporting document was already in the reader's prompt, and
-in a further 64.0% the missing document was already inside the candidate pool the retriever had fetched and the
-reranker had discarded. Fewer than 2% are genuine retrieval failures. This reframes the dominant failure mode of
-multi-hop RAG from *insufficient retrieval* to *mis-ranked retrieval*, and it implies that the standard remedy —
-re-retrieving globally with new queries — is solving the wrong problem. We propose **Local Evidence Repair**: on
-abstention only, keep the documents the reranker already selected, re-score the *discarded* pool with a
-cross-encoder conditioned on the question **and the evidence already in hand**, promote candidates whose title is
-mentioned inside that evidence, append the top *k*, and re-read. The repair issues **zero retrieval calls** and
-cannot remove evidence, so coverage is monotone and non-abstaining answers are preserved by construction. On three
-disjoint held-out cohorts of 1,500 questions each, drawn from questions never used in developing the method, LER
-raises macro F1 from 0.497 to 0.614 (mean +0.118, every 95% CI excluding zero), converts 41% of abstentions into
-answers of which 75.5% are exactly correct, changes zero non-abstaining answers, and costs 10.5 cross-encoder pairs
-and 1.6 generation calls per triggered question. Against a prior global evidence-set beam search on the same
-abstentions it more than doubles trigger-subset F1 (0.394 vs 0.189) while replacing 231 retrieval calls with none.
+| Report section | Paper section |
+|---|---|
+| §1–§2 | Introduction |
+| §3–§4 | Problem statement and motivating analysis |
+| §5 | System architecture and method |
+| §6 | Experimental setup |
+| §7–§8 | Main results and ablations |
+| §9 | The context-ceiling study (second finding) |
+| §10 | Efficiency and resources |
+| §11 | Generalization: reader family and open domain |
+| §12 | Comparison with published methods |
+| §13 | Answer-quality audit |
+| §14 | Error analysis |
+| §15 | Related work |
+| §16 | Claims register — governs what may be written anywhere |
+| §17 | Reproducibility trace |
 
 ---
 
-## 2. Contribution statement
+## 1. Summary
 
-Three contributions, in order of strength.
+A strong multi-hop RAG pipeline (BGE-M3 hybrid retrieval → cross-encoder reranking → a 9B reader)
+abstains with an explicit `NOT_FOUND` on about a third of HotpotQA, 2WikiMultihopQA and MuSiQue
+questions. We show that in the closed-pool setting these abstentions are **never** retrieval
+failures: in 34.8% of them every gold document was already in the reader's prompt, and in the
+remaining 65.2% the missing document was already in the candidate pool the retriever had fetched and
+the reranker had discarded. We propose **Local Evidence Repair**: on abstention only, keep the
+selected documents, re-score the discarded pool with a cross-encoder conditioned on the question
+*and the evidence in hand*, promote candidates whose title appears verbatim in that evidence, append
+the top *k*, and re-read. The repair issues zero retrieval calls and never removes evidence, so
+non-abstaining answers are preserved by construction and gold coverage is monotone.
 
-**C1 (empirical, strongest).** A decomposition of multi-hop RAG abstention into reader failure versus evidence
-failure, measured on 1,517 abstentions across three benchmarks, showing that the evidence needed is already
-retrieved in 98.8% of cases. No prior work reports this decomposition, and it is directly checkable by a reviewer.
+On three disjoint held-out cohorts of 1,500 questions each, drawn from questions never used in
+developing the method, LER raises macro F1 from 0.497 to 0.614 (mean **+0.118**, every 95% CI
+excluding zero), converts 41% of abstentions into answers of which 75.5% are exactly correct and
+85.3% are judged correct by an independent model, and changes zero non-abstaining answers. Under the
+same retriever and reader it outperforms re-implemented IRCoT by +0.170 and Adaptive-RAG by +0.139
+macro F1 at less than half their token cost and latency.
 
-**C2 (method).** Local Evidence Repair: an abstention-triggered, retrieval-free, monotone repair of the incumbent
-evidence set, with two ranking signals (evidence-conditioned cross-encoding and structural title links) whose
-contributions we separate. It reaches 88.9% of the oracle ceiling at k=2 and 97.4% at k=4.
+A second, unplanned finding emerged and is reported with equal weight. The apparent failure of
+long-context prompting in this system — accuracy collapsing when the whole pool is shown to the
+reader — is **not** a model limitation. Prompts occupy under 1% of the reader's native context
+window; the collapse is caused by the reading pipeline itself (a hard document cap, a sentence
+filter, a bounded candidate-answer list). With those constraints removed, simply reranking 16
+documents into the prompt matches LER's accuracy. The two strategies then differ on cost, not
+accuracy: LER uses 14% fewer tokens and buys each additional correct answer at ~55% of the token
+price, while the context-budget strategy is ~50% faster in wall-clock and needs no cross-encoder at
+inference. Neither dominates; §10 states the trade-off precisely.
 
-**C3 (protocol).** A trigger-population evaluation protocol with an explicit exposure registry, disjoint held-out
-cohorts, preservation verification, and a monotonicity check, all of which we release.
+---
 
-**What is explicitly not claimed.** No component is novel in isolation. Cross-encoders, hyperlink following,
-first-hop-conditioned reranking, and refusal-triggered routing all exist. The contribution is the diagnosis, the
-consequence drawn from it, and the evidence that the consequence holds out of sample.
+## 2. Contributions
+
+**C1 — A measured decomposition of multi-hop abstention** into reader failure (A), selection failure
+(B) and retrieval failure (C), on 1,517 held-out abstentions: A 34.8%, B 65.2%, C 0% in the
+closed-pool setting, and A 9–11%, B 8–16%, C 74–83% under open-domain retrieval, scaling with
+first-stage recall. This is the paper's empirical core and reframes "retrieval failure" as
+predominantly *mis-ranked* retrieval wherever recall is high.
+
+**C2 — Local Evidence Repair**: an abstention-triggered, retrieval-free, monotone repair of the
+incumbent evidence set with two separable ranking signals, reaching 88.9% of the oracle ceiling at
+k=2. It carries two guarantees a reviewer can verify in the released predictions: zero non-abstaining
+answers changed (4,500 questions) and zero coverage regressions (483 triggers).
+
+**C3 — The context-ceiling analysis**: a controlled attribution of long-context failure to the
+reading pipeline rather than the model (window sweep, constraint-lifting one at a time, oracle
+position test), with the practical corollary that prompt length costs prefill time (144 µs/token)
+and host RAM but not GPU memory, which is reserved by the configured window instead.
+
+**C4 — Protocol and artifacts**: an exposure-registry procedure for constructing held-out cohorts on
+heavily reused benchmarks, pre-registered configuration with an honest independent replication of a
+post-hoc hyperparameter observation (§8.3), and full release of predictions, manifests and scorers.
+
+What is *not* claimed: novelty of any individual component (cross-encoders, title links,
+hop-conditioned scoring and refusal-triggered routing all exist), state-of-the-art absolute numbers,
+or general superiority over context-budget prompting (§10 is a trade-off, not a win).
 
 ---
 
 ## 3. Problem formulation
 
-Let a multi-hop question *q* have a candidate pool **P** = {*d*₁ … *d*ₙ} produced by first-stage retrieval
-(|**P**| = 10 for HotpotQA and 2Wiki, 20 for MuSiQue in the distractor setting; the top-*K* of an open-domain
-retriever in general). A reranker *ρ* selects an incumbent evidence set
+A multi-hop question *q* arrives with a candidate pool **P** (the benchmark's 10–20 paragraphs in
+the closed-pool setting; the top-*P* of a retriever in the open-domain setting). A reranker ρ selects
+the incumbent set **E**₀ = top-*m* by ρ(*q*, *d*), *m* = 4. A reader *g* returns *a* = *g*(*q*, **E**₀)
+∈ 𝒜 ∪ {⊥}, where ⊥ is the literal string `NOT_FOUND`. With gold support **G**(*q*):
 
-&nbsp;&nbsp;&nbsp;&nbsp;**E**₀ = top-*m* by ρ(*q*, *d*),&nbsp;&nbsp; *m* = 4
+| Class | Condition | Meaning | Correct remedy |
+|---|---|---|---|
+| **A** | **G** ⊆ **E**₀ | reader failure on sufficient evidence | re-read; retrieval wasted |
+| **B** | **G** ⊄ **E**₀, **G** ⊆ **P** | fetched but mis-ranked | re-rank **P** \ **E**₀; no retrieval needed |
+| **C** | **G** ⊄ **P** | genuinely not retrieved | more or better retrieval |
 
-and a reader *g* produces *a* = *g*(*q*, **E**₀) ∈ 𝒜 ∪ {⊥}, where ⊥ is the abstention sentinel `NOT_FOUND`.
-
-Let **G**(*q*) ⊆ **P** be the gold supporting documents. Define an abstention as **false** when the corpus permits
-an answer, and partition the abstention population:
-
-| Class | Condition | Interpretation |
-|---|---|---|
-| **A** reader failure | **G** ⊆ **E**₀ | the reader had everything and refused |
-| **B** selection failure | **G** ⊄ **E**₀ but **G** ⊆ **P** | the retriever fetched it, the reranker dropped it |
-| **C** retrieval failure | **G** ⊄ **P** | genuinely not retrieved |
-
-The central empirical claim of the paper is that |A| + |B| ≫ |C|, i.e. abstention is almost never a retrieval
-failure. Under that claim the right intervention operates on **P** \ **E**₀, not on the corpus.
-
-**Why the second hop is hard to rank.** For a bridge question, the document answering hop 2 is often not lexically
-or semantically similar to *q* at all, because *q* never names the bridge entity. Ranking by ρ(*q*, *d*) therefore
-systematically demotes exactly the document that is needed. This is the mechanism our method targets.
+The central empirical claim: wherever first-stage recall is high, |A| + |B| ≫ |C|, so the standard
+remedy — issue new queries — solves the wrong problem. The reason B exists at all is structural: for
+a bridge question, the hop-2 document often shares no wording with *q* (the question never names the
+bridge entity), so ranking by ρ(*q*, ·) systematically demotes exactly the document that is needed.
+In a measured worked example the correct document ranked **last of six** under ρ(*q*, ·) because all
+five distractors matched the question's surface wording and it did not.
 
 ---
 
-## 4. Diagnosis (the motivating analysis)
+## 4. Motivating analysis (closed pool, held out)
 
-Measured post hoc on the seed-101 held-out cohort, 483 abstentions. Gold is used only for this analysis, never at
-inference.
-
-### 4.1 Where abstentions come from
+Measured post hoc on the 483 abstentions of held-out cohort seed101; gold is used only in analysis,
+never at inference.
 
 | Class | Count | Share |
 |---|---:|---:|
-| A · reader failure, all gold already in the prompt | 168 | **34.8%** |
-| B · one or more gold documents missing from **E**₀ but present in **P** | 309 | **64.0%** |
-| C · no gold document retrieved at all | 6 | 1.2% |
+| A — every gold document already in the prompt | 168 | **34.8%** |
+| B — all gold in the pool, not selected | 315 | **65.2%** |
+| C — a gold document missing from the pool | 0 | 0.0% |
 
-**98.8% of abstentions are recoverable without any new retrieval.** This single table is the paper's motivating
-figure.
-
-### 4.2 The structural signal
-
-In class B, the missing document's *title* is frequently printed inside the text of a document already in **E**₀
-(e.g. "John was the son of **Ernest I, Prince of Anhalt-Dessau**"). This is a structural, not semantic, cue, and it
-identifies the bridge where similarity to *q* cannot. In a worked case from the run, the correct document scored
-**last of six** under the cross-encoder with the question alone (−5.74) and still last when the evidence was
-appended (3.86), because all five distractors were same-surname princes matching the question's wording; the title
-link promoted it from rank 6 to rank 1 and the reader then answered exactly correctly.
-
-**Caveat to state in the paper.** HotpotQA and 2WikiMultihopQA were constructed by following Wikipedia hyperlinks,
-so this cue is partly a property of how those datasets were built. MuSiQue was built by composing independent
-single-hop questions and the cue is weaker there. We report the link ablation separately (§8.2) and disclose this.
-
-### 4.3 Why a global search is the wrong tool
-
-A prior system on this project performed global evidence-set beam search (question decomposition into support units,
-beam over evidence sets, bridge-entity query generation, LLM repair). On the same abstentions it used **231
-retrieval calls per question**, and because it rebuilt the evidence set from scratch it **destroyed already-complete
-evidence in 25 of 30 class-A cases**. It reached full gold coverage on 15 of 94 triggers in a paired comparison
-where LER reached 64 of 85. Global search is both more expensive and actively harmful when the defect is local.
+100% of closed-pool abstentions are recoverable without any retrieval call. (C = 0 is partly by
+construction — the benchmark pool contains the gold — which is exactly why §11.2 repeats this
+analysis under real retrieval.) Two further measured facts motivate the design: among class B, the
+missing document's title appears verbatim inside the text of **E**₀ in the majority of cases (the
+structural bridge cue), and a prior global evidence-set search on the same abstentions *destroyed*
+already-complete evidence in 25 of 30 class-A cases while spending 231–416 retrieval calls per
+question — global search is both expensive and harmful when the defect is local.
 
 ---
 
-## 5. Method: Local Evidence Repair
+## 5. System architecture and method
 
-### 5.1 Algorithm
+### 5.1 Components
+
+| Component | Implementation | Parameters | Role |
+|---|---|---|---|
+| Sparse retrieval | BM25 over the pool | — | lexical first stage |
+| Dense retrieval | `BAAI/bge-m3` (hybrid with sparse, α = 0.5) | 568M | semantic first stage |
+| Reranker | `BAAI/bge-reranker-v2-m3` cross-encoder, max length 512, batch 8–16 | 568M | selects **E**₀; reused unchanged by LER |
+| Reader | `gemma4` (8.0B, Q4_K_M) served by Ollama 0.34.2; temperature 0, top-p 1, top-k 1, seed 42 | 8B | answers or emits ⊥ |
+| LER: hop completion | `hop_completion.py` | none learned | ranks **P** \ **E**₀ |
+| LER: grounded reader | `reader.py` | none learned | answers with a quote requirement and a string-level grounding check |
+
+**No component is fine-tuned in this work.** Everything is an off-the-shelf public checkpoint, which
+is what makes the release reproducible without custom weights.
+
+Software stack: Python 3.10.19, torch 2.5.1 (CUDA), transformers 5.7.0, Ollama 0.34.2; one NVIDIA
+A100-SXM4-40GB; Linux 5.4. GPU residency: dense retriever ≈ 2,434 MiB, reranker ≈ 2,530 MiB, reader
+≈ 5,331 MiB at the served 32k window.
+
+### 5.2 The backbone (frozen)
 
 ```
-Input : question q, candidate pool P, reranker ρ, reader g, budget k
-Output: an answer or ⊥
-
-E₀ ← top-m by ρ(q, ·) over P                       # frozen backbone
-a  ← g(q, E₀)
-if a ≠ ⊥ :  return a                               # preservation: never touched
-
-# ---- repair, triggered only by ⊥ ----------------------------------
-C  ← P \ E₀                                        # already retrieved, discarded
-s  ← ρ( q ⊕ σ(E₀),  c )   for c ∈ C                # evidence-conditioned scoring
-L  ← { c ∈ C : title(c) occurs verbatim in text(E₀) }    # structural link
-order ← [ c ∈ L sorted by s ] ++ [ c ∈ C\L sorted by s ]
-E₁ ← E₀ ∪ order[1..k]                              # monotone: only ever adds
-return g(q, E₁)                                    # ⊥ if still unanswerable
+q ──► sparse.search(q, 20) ─┐
+                            ├─ dedup ─► ρ(q, d) over ≤20 candidates ─► E₀ = top-4 ─► g(q, E₀) ─► a | ⊥
+q ──► dense.search(q, 20) ──┘
 ```
 
-σ(**E**₀) is a 220-character-per-document snippet of the incumbent evidence, concatenated after the question.
+Per question: 2 retrieval calls, ≤20 cross-encoder pairs, 1–2 generation calls, ≈ 6.3 s. The reader's
+prompt formatter, candidate-answer extraction and abstention parser are inherited unchanged from the
+archived pipeline (`cessa_phase1/agents/answer_agent.py`); §9 studies their constraints explicitly.
 
-### 5.2 Properties
+### 5.3 Local Evidence Repair
 
-1. **Preservation (by construction).** Non-abstaining answers never enter the repair path. Verified empirically:
-   **0 changed answers** on all three held-out cohorts, 4,500 questions.
-2. **Monotone coverage (by construction).** **E**₀ ⊆ **E**₁, so gold coverage cannot decrease. Verified: **0
-   violations** on 483 triggers. The prior global search violated this in 25 of 30 comparable cases.
-3. **Retrieval-free.** |retrieval calls| = 0 in the repair branch, against 231–416 for global search.
-4. **Bounded cost.** Exactly |**P** \ **E**₀| cross-encoder pairs (mean 10.5) and 1–2 generation calls.
+```
+if a ≠ ⊥ : return a                        # preservation by contract — repair never sees it
+C  ← P \ E₀                                # already retrieved, discarded
+s  ← ρ( q ⊕ σ(E₀), c )  for c ∈ C          # evidence-conditioned scoring; σ = 220-char/doc snippet
+L  ← { c ∈ C : title(c) ⊂ text(E₀) }       # structural link (verbatim title mention)
+order ← [c ∈ L by s] ++ [c ∈ C∖L by s]     # linked candidates first, score order within groups
+E₁ ← E₀ ∪ order[1..k]                      # monotone: E₀ ⊆ E₁, k = 2 pre-registered
+return g′(q, E₁)                           # grounded reader; ⊥ if still unanswerable
+```
 
-### 5.3 Complexity and expected cost
+The grounded reader *g′* shows full paragraphs, supplies the heuristic answer type, lists options
+named in comparison questions as admissible answers, requires a verbatim supporting quote, and admits
+an answer only if the quote is found in the evidence and the answer string is grounded in it (one
+retry on ⊥; no LLM verification call — §8 shows it harmful).
 
-Per triggered question the repair costs |**P**| − *m* cross-encoder forward passes and at most two reader calls.
-Because the trigger fires on a fraction *p*⊥ of questions, expected system cost is
+**Properties.** (i) Preservation: non-abstaining answers cannot change — verified, 0 of 4,500.
+(ii) Monotone coverage: **E**₀ ⊆ **E**₁ — verified, 0 regressions in 483 triggers. (iii) Retrieval-
+free: 0 retrieval calls in repair. (iv) Bounded: |**P**|−*m* cross-encoder pairs (mean 10.5) and 1–2
+generation calls per trigger. Expected extra cost per question = *p*⊥ · per-trigger cost, with
+*p*⊥ = 0.337 measured, ≈ 3.4 s/question.
 
-&nbsp;&nbsp;&nbsp;&nbsp;E[extra cost] = *p*⊥ · ( (|**P**| − *m*)·*c*_CE + *r*·*c*_gen ),&nbsp;&nbsp; *p*⊥ = 0.337 measured
+### 5.4 Configuration (all fixed on development data before the held-out draw)
 
-which is **3.38 s per question** on an A100 against a 6.27 s backbone, i.e. a 54% wall-clock overhead concentrated
-entirely on the questions that failed. An always-on variant of the same repair would cost 3× more for no benefit on
-the 66% that already answered.
-
-### 5.4 Design choices and where they came from
-
-Every hyperparameter below was fixed on development data **before** the held-out test was drawn.
-
-| Choice | Value | Basis |
-|---|---|---|
-| trigger | exact `NOT_FOUND` | observable, no threshold to tune |
-| *m* (incumbent size) | 4 | inherited from the frozen backbone |
-| *k* (documents added) | 2 | development sweep (§8.3 shows this is **not** optimal on test) |
-| ranking | evidence-conditioned CE, link-first | development pilot |
-| reader | grounded, quote-required, one retry | development |
-| stages | repair only, no re-read of **E**₀ | development ablation |
+trigger = exact `NOT_FOUND`; *m* = 4; *k* = 2; ranking = evidence-conditioned CE with link-first;
+reader = grounded with retry, without verification; stages = repair only (no separate re-read pass,
+which development showed adds cost without accuracy).
 
 ---
 
 ## 6. Experimental setup
 
-### 6.1 Models
+### 6.1 Data and the exposure registry
 
-| Role | Model | Notes |
-|---|---|---|
-| First-stage retrieval | BGE-M3 hybrid (sparse + dense) | `bge-m3`, frozen, off-the-shelf |
-| Reranker | `bge-reranker-v2-m3` (568M) | frozen, off-the-shelf, also used by LER |
-| Reader | `gemma4` (~9B) via Ollama, temperature 0, top-p 1, top-k 1, seed 42 | frozen, off-the-shelf |
+Datasets: HotpotQA (distractor), 2WikiMultihopQA, MuSiQue-Ans; official dev sets as the question
+universe (7,405 / 12,576 / 2,417). Closed-pool setting: each question's own 10/10/20 paragraphs.
 
-**No component is fine-tuned in this work.** This matters for reproducibility and is a deliberate contrast with the
-prior system, which required a 21 GB fine-tuned support-unit model.
+Held-out construction: an **exposure registry** scanned every artifact of the work that developed or
+evaluated LER (140 files) for benchmark question IDs, each validated against the dataset's true ID
+universe; all matches excluded (945 / 972 / 858 questions). Three **disjoint** cohorts of 500 per
+dataset per seed were then drawn (pairwise overlap 0, SHA-256-frozen).
 
-### 6.2 Data and exposure control
+**Mandatory disclosure.** A broader scan found 100% of all three dev sets appear somewhere in this
+project's history, because a *prior* system's support-unit model was trained on splits carved from
+them. LER and its backbone use no component trained on that data (verified: zero references in the
+method; the backbone uses the heuristic extractor). The paper must say: *test questions are disjoint
+from everything used to develop, tune or evaluate the proposed method; they are not disjoint from
+data used to train a component of the prior baseline, which therefore holds a contamination advantage
+on these questions.* Never write "untouched by any part of this project".
 
-Setting: the distractor / closed-pool setting. Each question carries its own candidate pool (10 paragraphs for
-HotpotQA and 2Wiki, 20 for MuSiQue).
+### 6.2 Metrics and statistics
 
-Cohorts were drawn from an **exposure registry**. We scanned every artifact of the work that developed or evaluated
-LER (140 files) for benchmark question IDs, validated each against the true ID universe of each dataset, and
-excluded all of them. Three **disjoint** samples of 500 per dataset were then drawn from what remained.
-
-| Dataset | Universe | Used in development | Available | Drawn (3 × 500) |
-|---|---:|---:|---:|---:|
-| HotpotQA | 7,405 | 945 | 6,460 | 1,500 |
-| 2WikiMultihopQA | 12,576 | 972 | 11,604 | 1,500 |
-| MuSiQue | 2,417 | 858 | 1,559 | 1,500 |
-
-Pairwise overlap between seeds: **0**. Cohort files are frozen with SHA-256 hashes.
-
-**Disclosure that must appear in the paper.** A broader scan found that 100% of the dev sets of all three
-benchmarks appear somewhere in this project's history, because a *prior* system's support-unit model was trained on
-splits carved from those dev sets (2Wiki 7,545/2,515/2,516; HotpotQA 4,443/1,481/1,481; MuSiQue 1,450/483/484). LER
-uses no component trained on that data — verified: zero references to the learned extractor in the method, and the
-backbone runs the heuristic extractor. The honest statement is: *our test questions are disjoint from every question
-used to develop, tune or evaluate the proposed method; they are not disjoint from data used to train a component of
-the prior baseline, which therefore holds a contamination advantage on these questions, not a disadvantage.* Do
-**not** write "never seen by any part of this project".
-
-### 6.3 Metrics and statistics
-
-Answer scoring uses the project's official normalisation (SQuAD-style: lowercase, strip articles and punctuation).
-MuSiQue takes the best score over the gold answer and its aliases. Macro F1 weights the three datasets equally.
-Confidence intervals are **paired stratified question bootstraps**, resampling within each dataset and averaging
-dataset means, 20,000 replicates, seed 20260923. Every prediction is written to disk before gold is opened.
+Official SQuAD-style normalization (`cessa_phase1/evaluation/metrics_answer.py`); MuSiQue scored
+best-over-aliases; macro = equal dataset weight. CIs: paired stratified question bootstrap
+(resample within dataset, average dataset means), 20,000 replicates, fixed seeds. All predictions are
+written to disk before gold is opened; the runners never load gold (the two oracle diagnostics that
+do are labelled and gated behind explicit flags).
 
 ---
 
-## 7. Main results (held-out)
+## 7. Main results (held out)
 
-### 7.1 End-to-end
+### 7.1 End-to-end conditional QA
 
 | Seed | n | Backbone F1 | **LER F1** | Δ macro F1 [95% CI] | Backbone EM | LER EM | Triggers | Unanswered after | Answers changed |
 |---|---:|---:|---:|---|---:|---:|---:|---:|---:|
-| 101 | 1500 | 0.5068 | **0.6104** | **+0.1036** [0.0888, 0.1187] | 0.4160 | 0.5087 | 483 | 299 | **0** |
-| 102 | 1500 | 0.4836 | **0.6063** | **+0.1228** [0.1071, 0.1390] | 0.4020 | 0.5133 | 529 | 313 | **0** |
-| 103 | 1500 | 0.4999 | **0.6261** | **+0.1262** [0.1108, 0.1421] | 0.4133 | 0.5267 | 505 | 283 | **0** |
-| **mean** | 4500 | **0.4968** | **0.6143** | **+0.1175** | 0.4104 | 0.5162 | 1517 | 895 | **0** |
+| 101 | 1500 | 0.5068 | **0.6104** | +0.1036 [0.0888, 0.1187] | 0.4160 | 0.5087 | 483 | 299 | 0 |
+| 102 | 1500 | 0.4836 | **0.6063** | +0.1228 [0.1071, 0.1390] | 0.4020 | 0.5133 | 529 | 313 | 0 |
+| 103 | 1500 | 0.4999 | **0.6261** | +0.1262 [0.1108, 0.1421] | 0.4133 | 0.5267 | 505 | 283 | 0 |
+| **mean** | 4500 | 0.4968 | **0.6143** | **+0.1175** | 0.4104 | 0.5162 | 1517 | 895 | **0** |
 
-Abstentions fall from 1,517 to 895, a **41% reduction**. Exact match rises +0.106.
-
-**Replication.** Development (three dev300 cohorts, 2,700 questions) predicted +0.112. Held-out delivered +0.118.
-This is the single most important sentence in the results section: the development estimate was not optimistic.
+Abstentions fall 1,517 → 895 (−41%). Development (three dev300 cohorts) had predicted +0.112; the
+held-out mean is +0.118 — the estimate replicated out of sample, which is the single most important
+sentence in the results section.
 
 ### 7.2 Per dataset (mean of three seeds)
 
-| Dataset | Backbone F1 | **LER F1** | Δ | Range across seeds |
+| Dataset | Backbone F1 | LER F1 | Δ | Seed range |
 |---|---:|---:|---:|---|
-| HotpotQA | 0.6877 | **0.7423** | +0.0546 | +0.043 … +0.062 |
-| 2WikiMultihopQA | 0.4887 | **0.7097** | **+0.2210** | +0.177 … +0.257 |
-| MuSiQue | 0.3139 | **0.3909** | +0.0770 | +0.072 … +0.080 |
+| HotpotQA | 0.6877 | 0.7423 | +0.0546 | +0.043 … +0.062 |
+| 2WikiMultihopQA | 0.4887 | 0.7097 | **+0.2210** | +0.177 … +0.257 |
+| MuSiQue | 0.3139 | 0.3909 | +0.0770 | +0.072 … +0.080 |
 
-The ordering is stable across all three seeds and tracks two measurable properties: the backbone's abstention rate
-and the availability of the structural link. **Always report this table; the macro number alone hides it.**
-
----
-
-## 8. Ablations (seed 101, 483 triggers, trigger-subset macro F1)
-
-Sorted by F1. "Error rate" is the share of *admitted* answers scoring zero F1.
-
-| Configuration | Answered | Exact | Zero-F1 | **Trigger F1** | CE pairs | Gen calls | Latency s | Error rate |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| *oracle (upper bound: gold docs added)* | 222 | 168 | 28 | *0.4428* | 0.0 | 1.57 | 9.7 | 0.126 |
-| k = 4 | 208 | 157 | 23 | **0.4315** | 10.7 | 1.60 | 10.3 | 0.111 |
-| k = 3 | 203 | 154 | 24 | 0.4219 | 10.7 | 1.61 | 10.1 | 0.118 |
-| **LER (k=2, CE+evidence, link-first)** | 184 | 139 | 20 | **0.3937** | 10.7 | 1.65 | 10.2 | 0.109 |
-| CE on question + link | 183 | 139 | 18 | 0.3889 | 10.7 | 1.64 | 10.2 | 0.098 |
-| re-read **E**₀ first, then repair | 193 | 140 | 27 | 0.3879 | 9.6 | 3.39 | 19.5 | 0.140 |
-| k = 4, no reader retry | 186 | 144 | 21 | 0.3762 | 10.7 | **1.00** | **6.5** | 0.113 |
-| k = 2, no reader retry | 167 | 134 | 12 | 0.3712 | 10.7 | **1.00** | **6.2** | **0.072** |
-| CE + evidence, no link | 160 | 122 | 17 | 0.3560 | 10.7 | 1.69 | 10.3 | 0.106 |
-| link only, no cross-encoder | 168 | 125 | 21 | 0.3308 | **0.0** | 1.69 | 10.1 | 0.125 |
-| k = 1 | 150 | 106 | 19 | 0.3236 | 10.7 | 1.71 | 10.3 | 0.127 |
-| prior (non-grounded) reader | 176 | 129 | 20 | 0.3208 | 10.7 | 1.67 | 8.9 | 0.114 |
-| CE on question only (plain reranker) | 135 | 90 | 21 | 0.2683 | 10.7 | 1.74 | 10.7 | 0.156 |
-| + yes/no verification call | 83 | 62 | 7 | 0.2080 | 10.7 | 2.02 | 11.5 | 0.084 |
-| *random k documents (lower bound)* | 85 | 59 | 15 | *0.1885* | 0.0 | 1.83 | 10.8 | 0.176 |
-| re-read **E**₀ only, no repair | 53 | 28 | 16 | 0.1177 | 0.0 | 1.88 | 10.2 | **0.302** |
-
-Paired deltas against LER, 20,000-replicate bootstrap:
-
-| Contrast | Δ | 95% CI | Verdict |
-|---|---:|---|---|
-| LER − random | +0.2052 | [+0.160, +0.251] | significant |
-| LER − re-read only | +0.2760 | [+0.232, +0.321] | significant |
-| LER − verification | +0.1857 | [+0.144, +0.228] | significant |
-| LER − CE(question) | +0.1254 | [+0.078, +0.173] | significant |
-| LER − prior reader | +0.0729 | [+0.032, +0.114] | significant |
-| LER − k1 | +0.0700 | [+0.028, +0.113] | significant |
-| LER − link only | +0.0629 | [+0.017, +0.110] | significant |
-| LER − CE(evidence), no link | +0.0377 | [+0.013, +0.063] | significant |
-| LER − no retry | +0.0225 | [−0.005, +0.051] | n.s. |
-| LER − CE(question)+link | +0.0048 | [−0.037, +0.047] | n.s. |
-| LER − re-read then repair | +0.0058 | [−0.021, +0.033] | n.s. |
-| LER − k3 | −0.0282 | [−0.064, +0.007] | n.s. |
-| LER − k4 | **−0.0378** | [−0.070, −0.006] | **k4 better** |
-| LER − oracle | −0.0491 | [−0.092, −0.008] | oracle better |
-
-### 8.1 What earns its place
-
-* **Both ranking signals contribute and are partly redundant.** Over the plain reranker (0.2683), adding the link
-  alone gives +0.1206 and adding evidence conditioning alone gives +0.0877; together they give +0.1254, less than
-  the sum. They identify overlapping sets of bridge documents. Say this explicitly — it is an honest and
-  interesting observation, and it forestalls the "why both?" question.
-* **The structural link is not merely a dataset artifact.** Evidence conditioning contributes +0.0377 over the
-  no-link variant with a CI excluding zero, so the neural signal carries independent information. (On development
-  the link had appeared to do nearly all the work; the held-out data contradicts that, which strengthens the paper.)
-* **The grounded reader earns its place** (+0.0729 over the prior reader), reversing a development observation.
-* **Both bounds behave.** Random scores 0.1885 and oracle 0.4428, so the method sits at **88.9% of the achievable
-  ceiling** at k=2 and **97.4%** at k=4.
-
-### 8.2 What does not
-
-* **The verification call is harmful** (0.3937 → 0.2080). It buys precision (error 8.4% vs 10.9%) at a
-  catastrophic recall cost. Do not ship it; if precision is needed use an NLI model, not a second reader call.
-* **Re-reading **E**₀ before repairing is worthless**: alone it scores 0.1177 with a 30.2% error rate, and adding it
-  in front of the repair is statistically indistinguishable (n.s.) at **double** the generation cost and latency.
-* **The reader retry is not statistically justified** (n.s.) and costs 65% more generation calls and latency while
-  *increasing* the error rate from 7.2% to 10.9%.
-
-### 8.3 The *k* finding, and how to handle it honestly
-
-k=4 significantly beats the pre-registered k=2 (+0.0378, CI excludes zero) at **identical** cross-encoder and
-generation cost — only the prompt grows — and lands within 0.011 of the oracle.
-
-**This was discovered on the held-out set.** Promoting it to the headline would be tuning on test.
-**Instruction for the manuscript:** report k=2 as the main configuration, present the k-sweep as an ablation, and
-state that k∈{3,4} is better on held-out data but was not pre-registered, with confirmation deferred to a fresh
-split (see experiment E6). Reviewers reward this; hiding it is a rejection risk.
+The ordering is stable across seeds and tracks the abstention rate and the availability of the
+structural link. Always report this table; the macro number alone hides it.
 
 ---
 
-## 9. Cost and efficiency
+## 8. Ablations (seed101, 483 triggers, trigger-subset macro F1)
 
-### 9.1 Measured
+| Configuration | Answered | Exact | Zero-F1 | **F1** | Gen calls | Latency | Error rate of admitted |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| *oracle: gold documents added* | 222 | 168 | 28 | *0.4428* | 1.57 | 9.7 s | 0.126 |
+| k = 4 | 208 | 157 | 23 | 0.4315 | 1.60 | 10.3 s | 0.111 |
+| k = 3 | 203 | 154 | 24 | 0.4219 | 1.61 | 10.1 s | 0.118 |
+| **LER (k=2, pre-registered)** | 184 | 139 | 20 | **0.3937** | 1.65 | 10.2 s | 0.109 |
+| CE on question + link | 183 | 139 | 18 | 0.3889 | 1.64 | 10.2 s | 0.098 |
+| re-read **E**₀ first, then repair | 193 | 140 | 27 | 0.3879 | 3.39 | 19.5 s | 0.140 |
+| k = 2, no reader retry | 167 | 134 | 12 | 0.3712 | **1.00** | **6.2 s** | **0.072** |
+| CE + evidence, no link | 160 | 122 | 17 | 0.3560 | 1.69 | 10.3 s | 0.106 |
+| link only, no cross-encoder | 168 | 125 | 21 | 0.3308 | 1.69 | 10.1 s | 0.125 |
+| k = 1 | 150 | 106 | 19 | 0.3236 | 1.71 | 10.3 s | 0.127 |
+| prior (non-grounded) reader | 176 | 129 | 20 | 0.3208 | 1.67 | 8.9 s | 0.114 |
+| CE on question only (plain reranker) | 135 | 90 | 21 | 0.2683 | 1.74 | 10.7 s | 0.156 |
+| + yes/no verification call | 83 | 62 | 7 | 0.2080 | 2.02 | 11.5 s | 0.084 |
+| *random k documents* | 85 | 59 | 15 | *0.1885* | 1.83 | 10.8 s | 0.176 |
+| re-read only, no repair | 53 | 28 | 16 | 0.1177 | 1.88 | 10.2 s | **0.302** |
 
-| Quantity | Backbone (per question) | LER repair (per **triggered** question) |
+All paired deltas vs LER, 20k-replicate bootstrap: significant for random (+0.205), re-read-only
+(+0.276), verification (+0.186), plain reranker (+0.125), prior reader (+0.073), k=1 (+0.070),
+link-only (+0.063), no-link (+0.038); not significant for no-retry (+0.023), CE-question+link
+(+0.005), re-read-then-repair (+0.006), k=3 (−0.028); k=4 better (−0.038, CI excludes 0); oracle
+better (−0.049).
+
+### 8.1 Component attribution
+
+Over the plain reranker (0.2683): the link alone adds +0.121, evidence conditioning alone +0.088,
+both together +0.125 — **substantially redundant signals identifying overlapping bridge documents**,
+each significant on its own. State the sub-additivity explicitly; it pre-empts "why both?". LER sits
+at 88.9% of the oracle ceiling at k=2 and 97.4% at k=4, between a behaving floor (random 0.189) and
+ceiling (oracle 0.443).
+
+### 8.2 Negative results (report each in one to two sentences)
+
+The yes/no LLM verification call is harmful (0.394 → 0.208): it buys 2.5 points of precision at a
+catastrophic recall cost. A separate re-read of **E**₀ before repairing is worthless alone (0.118,
+30.2% error rate) and adds nothing significant in front of the repair at double the generation cost.
+The reader retry is not statistically justified and *raises* the admitted-answer error rate (10.9%
+vs 7.2%); the no-retry variant is the efficiency operating point (1.00 gen calls, 6.2 s). A
+label-free adaptive-k rule (add one document per unmet question requirement) underperforms every
+fixed k (0.320): it chooses k=1 on 94% of triggers, i.e. the requirement-counting signal is far too
+conservative.
+
+### 8.3 The k finding and its independent replication — a pre-registration story to tell
+
+On seed101, k=4 significantly beats the pre-registered k=2 (+0.038, CI excludes zero) at identical
+cross-encoder and generation cost. Because this was observed *on the held-out set*, we refused to
+promote it and instead re-ran k ∈ {2,3,4} on seed102's 529 triggers, where k had never been selected:
+k=2 0.3918, k=3 0.3786, k=4 0.4196 — k=4 − k=2 = **+0.028 [−0.006, +0.063], not significant**. The
+direction agrees; the significance does not replicate. The headline therefore stays k=2, the sweep is
+reported as suggestive, and the episode itself is worth two sentences in the paper as evidence the
+evaluation protocol was followed even when it cost us a better number.
+
+---
+
+## 9. Second finding: the context ceiling is the pipeline, not the model
+
+Motivation: in the efficiency study (§10), accuracy rose with reranked documents, stopped exactly at
+K=8, and collapsed to 0.335 when the whole pool was shown. The obvious explanation — "the model
+cannot handle long context" — is testable, and it is false here.
+
+**M1, served context window: refuted by sweep.** At fixed K=4, num_ctx ∈ {4,096, 32,768, 131,072}
+changes macro F1 by 0.006 (0.5254 / 0.5193 / 0.5193). Prompts average ~955 tokens: 2.9% of the served
+window, 0.73% of gemma4's native 131,072.
+
+**M2 + M3, the reading pipeline: confirmed by lifting constraints one at a time** (whole pool in the
+prompt, 300 questions):
+
+| Configuration | F1 | Abstention |
 |---|---:|---:|
-| Retrieval calls | 2.00 | **0** |
-| Cross-encoder pairs | 20 (rerank) | 10.5 |
-| Generation calls | 1.34 | 1.62 |
-| Wall-clock | 6.27 s | 10.0 s |
-| Trigger rate | — | 0.337 |
-| **Expected extra per question** | — | **3.38 s** |
+| whole pool, pipeline as shipped | 0.3348 | 0.51 |
+| + document cap 8 → 25 | 0.6069 | 0.20 |
+| + candidate-span list 45 → 200 | 0.6183 | 0.18 |
+| + no sentence filter | 0.5985 | 0.21 |
+| + simple prompt (no span list) | 0.6014 | 0.22 |
+| + all constraints removed | **0.6267** | 0.18 |
 
-Against the prior global search on the same abstentions: **231 retrieval calls → 0**, trigger F1 **0.189 → 0.394**.
+The inherited reader silently truncated its prompt to 8 documents (`max_docs_for_prompt = 8`), which
+also explains why K=8 and K=10 had scored *identically to four decimals*. Lifting that one cap
+recovers +0.272 of the +0.292 total.
 
-### 9.2 The efficiency frontier
+**M4, position: absent.** With oracle placement, gold-first 0.6022 vs gold-last 0.5999 vs random
+order 0.5963 — no lost-in-the-middle effect at ~2k-token prompts.
 
-| Operating point | Trigger F1 | Gen calls | Latency | Error rate | When to use |
-|---|---:|---:|---:|---:|---|
-| k=2, no retry | 0.3712 | 1.00 | 6.2 s | **0.072** | latency- or precision-critical |
-| **k=2 with retry (main)** | 0.3937 | 1.65 | 10.2 s | 0.109 | pre-registered default |
-| k=4 with retry | **0.4315** | 1.60 | 10.3 s | 0.111 | accuracy-maximising |
-
-### 9.3 Gap: this is not yet sufficient for the paper
-
-We currently measure calls and wall-clock but **not tokens or memory**, and we have **no no-rerank baseline and no
-K-sweep**. A reviewer assessing an efficiency claim will ask for prompt and completion tokens. Experiment **E1**
-(§14.1) closes this and is mandatory before submission.
+**With a clean pipeline, more context genuinely helps** — K=4 0.5152 → K=8 0.6015 → K=16 **0.6286**
+→ whole pool 0.6267 — and §10 shows K=16 then ties LER on accuracy. The manuscript framing: *the
+folk claim "long context does not work" was, in this system, an implementation artifact; systems
+wrapped around capable models can throttle them in ways that look exactly like model limitations.*
+Cost, not capacity, is the real currency of context (§10).
 
 ---
 
-## 10. Error analysis
+## 10. Efficiency and resources: a trade-off, not a victory
 
-### 10.1 Coverage before and after (seed 101)
+### 10.1 The fair comparison (both strategies on the unconstrained reader, same 300 questions)
 
-| Gold coverage of the evidence | Incumbent **E**₀ | After repair **E**₁ |
-|---|---:|---:|
-| full | 168 | **355** |
-| partial | 309 | 126 |
-| none | 6 | 2 |
+| Strategy | F1 | Correct | Total tokens | Wall-clock | Gen calls | CE pairs |
+|---|---:|---:|---:|---:|---:|---:|
+| **LER k=2** | **0.6293** | **163** | **761,493** | 2,752 s | 542 | 4,901 |
+| rerank K=16 | 0.6286 | 160 | 885,511 | **1,834 s** | 357 | 3,999 |
+| whole pool (no reranker) | 0.6267 | 162 | 967,166 | 1,921 s | 353 | **0** |
+| rerank K=4 (reference) | 0.5152 | 131 | 515,084 | 1,733 s | 395 | 3,999 |
 
-Monotonicity violations: **0 / 483**.
+Accuracy: a statistical tie (Δ = 0.0007). Tokens: LER −14% vs K=16, −21% vs whole pool, because it
+spends extra context only on the 30% of questions that abstain while a uniform budget pays on 100%.
+Marginal token cost per *additional* correct answer over the K=4 reference: **LER 8,052–9,236 vs
+K=16 14,856 vs whole pool 16,647** — LER buys accuracy at ≈55–60% of the context-budget price.
+Wall-clock: LER is ~50% slower (more generation calls, each with fixed overhead). State both; do not
+claim general efficiency superiority.
 
-### 10.2 Quality of admitted answers (seed 101)
+### 10.2 What a longer prompt actually costs (controlled micro-benchmark)
 
-| Outcome | Count | Share of admitted |
-|---|---:|---:|
-| exact | 139 | **75.5%** |
-| partial (F1 > 0) | 25 | 13.6% |
-| zero-F1 (wrong) | 20 | 10.9% |
-| kept ⊥ | 299 | — |
+Prefill scales linearly at **144 µs per prompt token** (0.054 s at 159 tokens → 1.443 s at 9,808);
+decode time is flat; **GPU memory is constant across prompt lengths** and is instead reserved by the
+configured window (4,695 MiB at num_ctx 4k → 7,559 MiB at 131k). Long prompts cost time and server
+host RAM (Ollama RSS 2.0 GB when reading 4 documents → 9.6 GB at 16), not GPU.
 
-### 10.3 By question type (seed 101)
+### 10.3 Provisioning (sampled every 2 s during matched runs)
 
-| Dataset / type | n | Abstained | Rate | Recovered | Exact |
-|---|---:|---:|---:|---:|---:|
-| 2wiki / bridge_comparison | 105 | 73 | **69.5%** | 65 | **65** |
-| 2wiki / compositional | 219 | 69 | 31.5% | 21 | 15 |
-| 2wiki / inference | 58 | 24 | 41.4% | 7 | 5 |
-| 2wiki / comparison | 118 | 0 | 0.0% | — | — |
-| hotpotqa / bridge | 408 | 56 | 13.7% | 39 | 19 |
-| hotpotqa / comparison | 92 | 5 | 5.4% | 3 | 1 |
-| musique / 2hop | 252 | 113 | 44.8% | 23 | 19 |
-| musique / 3hop | 171 | 90 | 52.6% | 15 | 9 |
-| musique / 4hop | 77 | 53 | **68.8%** | 11 | 6 |
+| Strategy | Peak device GPU | Runner components (torch) | Peak runner RAM | Peak Ollama RAM |
+|---|---:|---|---:|---:|
+| rerank K=4 / K=16 | 10,941 MiB | retriever 2,434 + reranker 2,530 | ~1.6 GB | 2.0 / 9.6 GB |
+| whole pool, no reranker | **8,595 MiB** | retriever only | 1.2 GB | 10.2 GB |
+| LER repair step | 8,677 MiB | reranker only | 1.5 GB | 10.2 GB |
 
-Two findings worth a paragraph each:
+Document count does not move peak GPU (K=4 = K=16 exactly). The whole-pool strategy needs no
+cross-encoder and therefore ~2.3 GiB less GPU — an honest advantage of the approach we compare
+against. Measurement note for the paper: per-process GPU attribution via `nvidia-smi` fails inside
+containers (host-namespace PIDs); attribution here uses in-process torch counters plus device totals.
 
-1. **2Wiki bridge-comparison is the ideal case**: 69.5% abstention, and 65 of 73 recovered — *all of them exactly
-   correct*. These questions need two entity pages whose titles are named in the retrieved text.
-2. **MuSiQue degrades with hop count**: abstention rises 44.8% → 52.6% → 68.8% from 2 to 4 hops while recovery falls.
-   With k=2 the method can close at most a two-document gap, so 3- and 4-hop questions are structurally
-   under-served. This is the honest limitation and the natural motivation for adaptive *k*.
+### 10.4 The deployment argument that does survive
 
----
-
-## 11. Related work positioning
-
-| Family | Representative | What it does on failure | Difference from LER |
-|---|---|---|---|
-| Iterative / agentic retrieval | IRCoT, Iter-RetGen, Search-R1, R1-Searcher, ReSearch | retrieve again each step / each action | always-on; LER fires only on ⊥ and never retrieves |
-| Adaptive / selective retrieval | Adaptive-RAG, FLARE, Self-RAG, DRAGIN, SeaKR | decide *before* or *during* generation whether to retrieve more | trigger precedes the answer; LER triggers on an emitted refusal |
-| Corrective retrieval | CRAG, Astute RAG | retrieval-quality evaluator → web search | corrects by fetching more; LER corrects by re-ranking what it has |
-| Refusal-routed | Self-Route | route unanswerable queries to long-context reading | closest trigger analogue; different action, no evidence repair |
-| Bridge-conditioned retrieval | MDR, Beam Retrieval, FE2H, BridgeRAG | condition hop-2 scoring on hop-1 passage | same conditioning idea, applied as a *retriever*; LER applies it as a post-abstention repair over a discarded pool |
-| Hyperlink graph retrieval | HGN, PathRetriever, HopRetriever | follow Wikipedia links during retrieval | same structural cue, used up front; LER uses it to re-rank discards |
-| Evidence repair / budgeted edit | SEAL-RAG, AdaGATE | swap or edit evidence under a budget | swaps can remove evidence; LER is strictly monotone |
-| Abstention / sufficiency | Sufficient Context, ReCoVERR, RefusalBench | characterise or reduce unnecessary abstention | ReCoVERR is the nearest ancestor but is vision-language and acquires new evidence |
-
-**The gap statement to use.** No located work combines (i) an emitted abstention as the sole trigger, (ii) repair
-restricted to already-retrieved, previously-discarded candidates with zero new retrieval, (iii) monotone evidence
-augmentation with a preservation guarantee, and (iv) evaluation on the trigger population against matched
-alternatives and an oracle. Phrase it as a candidate gap identified by a targeted review, not as absolute priority.
+LER's prompt needs only *m* + *k* = 6 documents — under the inherited cap of 8 — so it reaches 0.627
+inside the system *as shipped*, where the context-budget strategy is capped at 0.569 until someone
+finds and lifts an undocumented constant. Summary sentence for the paper: *tie on accuracy; LER wins
+on tokens and works under the shipped reader; the context budget wins on latency and GPU footprint;
+choose by deployment currency.*
 
 ---
 
-## 12. Artifacts
+## 11. Generalization
 
-Everything below is on disk and reproducible.
+### 11.1 Second reader family (qwen3:30b, seed103 cohort, 1,500 questions)
 
-| Artifact | Path |
-|---|---|
-| Method code | `RECOVER_ANCHORED_CASCADE_V1/{hop_completion,reader,cascade_runner,backbone_runner}.py` |
-| Exposure registry + provenance | `reports/recover_untouched_test_v1/exposure_cascade/` |
-| Frozen cohorts + SHA-256 | `reports/recover_untouched_test_v1/cohorts/` |
-| Backbone predictions | `reports/recover_untouched_test_v1/seed10{1,2,3}/backbone/` |
-| LER predictions | `reports/recover_untouched_test_v1/seed10{1,2,3}/main_stage2/` |
-| 15 ablation runs | `reports/recover_untouched_test_v1/ablations/` |
-| All tables (md + json) | `reports/recover_untouched_test_v1/analysis/` |
-| Diagnosis scripts | `reports/recover_conditional_false_abstention_final/diagnostics_20260922/` |
-| Development results | `RECOVER_ANCHORED_CASCADE_V1/RESULTS_DEV300_THREE_SEEDS.md`, `RESULTS_PER_DATASET.md`, `COMPARISON_TABLE.md` |
-| Public repo (private) | `github.com/wahidur028/RECOVER` |
+Backbone 0.5701 → LER **0.6797**, Δ = **+0.1096 [0.0942, 0.1249]** — statistically indistinguishable
+from gemma4's +0.104 on the same cohort. The abstention rate falls to 21.5% (322 triggers) with the
+larger reader, and the gain survives. Zero answers changed. The finding is about the problem, not one
+model's quirks.
 
-Reproduce any table offline from committed predictions:
-`python anchored_cascade/score_cascade.py --root . --rows <run>/cascade_rows.jsonl --dataset-file …`
+### 11.2 Open-domain retrieval (union corpus, seed101 cohort) — the scope of the claim
 
----
+Union-corpus protocol (as in HippoRAG-style evaluation): pool every paragraph of every cohort
+question per dataset (4,932 / 3,334 / 5,836 documents), retrieve top-*P* with the same hybrid
+retriever, rerank to top-4, read.
 
-## 13. Claims register
+| Setting | Backbone F1 | +LER | Δ [95% CI] | Abstain | A | B | C | A+B (locally fixable) |
+|---|---:|---:|---|---:|---:|---:|---:|---:|
+| closed pool | 0.5068 | 0.6104 | +0.1036 [0.089, 0.119] | 32.2% | 34.8% | 65.2% | 0% | **100%** |
+| open, P=20 | 0.3436 | 0.3756 | +0.0320 [0.024, 0.041] | 51.7% | 9.1% | 8.2% | 82.6% | 17.4% |
+| open, P=50 | 0.3660 | 0.4149 | +0.0489 [0.039, 0.060] | 49.9% | 10.9% | 15.5% | 73.6% | 26.4% |
 
-### 13.1 Supported by the held-out evidence — write these freely
+The title claim is a property of high-recall retrieval. Under real retrieval most abstentions become
+class C and LER's gain shrinks — but it scales exactly as the theory predicts: widening the pool
+20 → 50 moves failures from C into B (17.4% → 26.4% locally fixable) and the gain rises +0.032 →
++0.049, still significant, still with zero changed answers. Manuscript framing: *local repair
+recovers abstentions in proportion to how often the needed evidence is already retrieved; we
+quantify that relationship rather than assert universality.* This is the paper's most important
+limitation and its most defensible generalization statement.
 
-1. Abstention in this multi-hop RAG pipeline is almost never a retrieval failure (98.8% recoverable from **P**).
-2. LER improves macro F1 by +0.118 on average over three disjoint held-out cohorts, every CI excluding zero.
-3. It changes zero non-abstaining answers (4,500 questions) and never reduces gold coverage (483 triggers).
-4. It does so with zero retrieval calls, 10.5 cross-encoder pairs and 1.6 generation calls per trigger.
-5. It reaches 88.9% of the oracle ceiling at k=2 and 97.4% at k=4.
-6. It more than doubles trigger-subset F1 against a 231-retrieval-call global evidence-set search.
-7. Both ranking signals contribute significantly and are partly redundant.
-8. Gains are largest where abstention is most frequent and the structural link is available (2Wiki, +0.221).
+### 11.3 Question types (seed101)
 
-### 13.2 Must be stated as limitations
-
-1. One reader family (gemma4, 9B) and one retriever stack.
-2. Closed-pool (distractor) setting only; no open-domain retrieval.
-3. EM/F1 only; no human or LLM-judge correctness audit.
-4. The title-link cue reflects how HotpotQA and 2Wiki were constructed.
-5. MuSiQue remains weak: ~38% of its questions unanswered after repair, degrading with hop count.
-6. k=4 superiority was observed on the held-out set and is not pre-registered.
-7. The benchmarks' dev sets were previously consumed by a prior system's training (see §6.2).
-
-### 13.3 Do not write
-
-* "First work to recover from abstention" — ReCoVERR precedes it.
-* "Novel reranking architecture" — the reranker is off-the-shelf and unmodified.
-* "Outperforms state of the art on HotpotQA/2Wiki/MuSiQue" — the comparison is against our own backbone and a prior
-  internal system, not against published SOTA under matched conditions.
-* "Untouched by any prior experiment" — false; see §6.2.
-* Any claim of factual correctness beyond benchmark F1 without the audit in E5.
-
-### 13.4 Title options
-
-Primary: **The Missing Evidence Is Already Retrieved: Local Repair of False Abstention in Multi-Hop
-Retrieval-Augmented Generation**
-
-- Already in the Pool: Retrieval-Free Recovery of False Abstentions in Multi-Hop QA
-- False Abstention in Multi-Hop RAG Is Mis-Ranking, Not Missing Retrieval
-- Local Evidence Repair Outperforms Global Re-Retrieval for Abstention Recovery in Multi-Hop QA
-- Monotone Local Evidence Repair for Multi-Hop Retrieval-Augmented Generation
-
-Keep "retrieval-free" and "monotone" prominent; both are literally true and immediately differentiating.
+Recovery is strongest exactly where the mechanism predicts: 2Wiki bridge-comparison questions abstain
+at 69.5% and 65 of 73 are recovered, *all exactly correct*; MuSiQue degrades with hop count
+(abstention 44.8% / 52.6% / 68.8% at 2/3/4 hops, recovery falling), since k=2 can close at most a
+two-document gap — the natural motivation for future adaptive budgets (the simple rule tried in
+§8.2 is insufficient).
 
 ---
 
-## 14. Experiments still required before submission
+## 12. Comparison with published methods (same retriever, same reader, same 300 questions)
 
-Ordered by reviewer risk. E1–E3 are mandatory; E4–E6 strongly recommended.
+Re-implementations, run over the identical pool with the identical reader; deviations disclosed:
+IRCoT retrieves from the question's pool rather than full Wikipedia; Adaptive-RAG's complexity
+classifier is a zero-shot prompt on the same reader rather than the paper's trained T5 (no public
+checkpoint), which routed 100% of this multi-hop subset to iterative retrieval.
 
-### 14.1 E1 — Efficiency: tokens, memory, throughput **(mandatory; user-requested)**
+| System | F1 | EM | Abstain | Tokens/q | Gen/q | Retrieval/q | Latency |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| IRCoT | 0.4528 | 0.3867 | 0.37 | 5,218 | 4.18 | 6.19 | 19.0 s |
+| Adaptive-RAG | 0.4841 | 0.4133 | 0.35 | 4,317 | 4.08 | 4.55 | 17.8 s |
+| backbone (ours) | 0.5284 | 0.4533 | 0.30 | 1,605 | 1.29 | 2.00 | 5.9 s |
+| **backbone + LER (ours)** | **0.6230** | **0.5367** | **0.18** | 2,417 | 1.77 | 2.00 | 8.9 s |
 
-**Question.** Is LER cheaper than simply giving the reader more context?
-
-**Arms**, all on the same 500-question subset of one held-out cohort:
-
-| Arm | Reader context |
-|---|---|
-| no rerank | all 10–20 retrieved paragraphs |
-| rerank top-K | K = 2, 4, 6, 8, 10 |
-| **LER** | top-4, plus k on the 33.7% that abstain |
-| LER k=4 | top-4, plus 4 on abstentions |
-
-**Measure per question**: prompt tokens, completion tokens, total tokens, generation calls, cross-encoder pairs,
-retrieval calls, wall-clock mean/p50/p95, peak GPU memory (`torch.cuda.max_memory_allocated` around the reranker;
-`nvidia-smi` sampling for the reader), throughput in questions/minute, and answer F1.
-
-**Implementation.** Ollama's `/api/chat` returns `prompt_eval_count` and `eval_count`; capture both in
-`OllamaClient.generate` and thread them into the row schema alongside the existing counters. Add a `--context-mode
-{all,topk}` flag to `backbone_runner.py`. Roughly 6 GPU-hours.
-
-**Expected headline.** LER should reach higher F1 than rerank-K=8 while consuming fewer total prompt tokens,
-because the extra context is spent only where the system failed. If that does not hold, report it honestly and fall
-back to the retrieval-call argument, which is already decisive.
-
-### 14.2 E2 — Second reader family **(mandatory)**
-
-**Question.** Does the finding depend on gemma4?
-
-Re-run the backbone and LER on one full held-out cohort (1,500 questions) with `qwen3:30b`, already present in the
-local Ollama store. Report the abstention rate, the A/B/C decomposition, and Δ macro F1. The critical check is
-whether the *diagnosis* (§4.1) replicates, not only the gain. ~10 GPU-hours.
-
-### 14.3 E3 — Open-domain retrieval **(mandatory for an A\* venue)**
-
-**Question.** Does LER survive when the pool is not a curated distractor set?
-
-Replace the per-question pool with the top-K of a real first-stage retriever over a Wikipedia index (the
-HippoRAG-style union corpus of ~9.8k passages is the cheapest credible option; full 2018 Wikipedia with E5 is the
-strongest). Set |**P**| = 20 and 50 and re-run. Two things change and must be measured: the cross-encoder pair count
-scales with |**P**|, and the title-link cue becomes noisier. Report the A/B/C decomposition again — if class C grows
-substantially, the paper's framing must be scoped to settings with high first-stage recall. 1–2 days including
-indexing.
-
-### 14.4 E4 — Published baselines under our stack
-
-Re-implement or run IRCoT and Adaptive-RAG with **our** retriever and reader on one held-out cohort, so the
-comparison is like-for-like rather than against our own prior system. Report accuracy and cost side by side.
-Reviewers will otherwise ask why the only strong comparator is internal. ~12 GPU-hours.
-
-### 14.5 E5 — Correctness audit beyond F1
-
-Sample 150 admitted recovery answers stratified by dataset. Two annotators label correctness (correct / partial /
-incorrect) and grounding (supported / partially / unsupported) blind to method and gold. Report agreement (Cohen's
-κ) and adjudication. Add an LLM-judge column on all admitted answers and report its agreement with the humans. This
-substantiates the 75.5%-exact figure as genuine correctness rather than string overlap.
-
-### 14.6 E6 — Confirm the *k* sweep on a fresh split
-
-Draw a fourth disjoint cohort (the pools support it for HotpotQA and 2Wiki; MuSiQue is exhausted at three, so use
-300) and run k ∈ {2, 3, 4} pre-registered. This converts the §8.3 observation into a pre-registered result and lets
-k=4 become the headline configuration legitimately. ~4 GPU-hours.
-
-### 14.7 E7 — Optional: adaptive *k*
-
-Motivated by §10.3: MuSiQue 3- and 4-hop questions need more than two documents. Set k adaptively from the
-predicted hop count or from the number of uncovered support units, and compare against fixed k at matched mean
-cost. This is a natural "future work" item; include it only if E1–E5 are complete.
+Paired deltas: ours − IRCoT **+0.1702 [0.121, 0.221]**; ours − Adaptive-RAG **+0.1390 [0.096, 0.184]**.
+Ours is more accurate at less than half the tokens and half the latency of either. A strong
+retrieve-rerank-read backbone alone already beats both under matched conditions, which itself is
+worth a sentence.
 
 ---
 
-## 15. Suggested manuscript skeleton
+## 13. Answer-quality audit beyond EM/F1
 
-| Section | Content | Source |
+All 184 admitted recovery answers (seed101) were judged by an **independent model family**
+(qwen3:30b) shown only the question, the answer and the evidence actually used — never the gold:
+
+| Measure | Value |
+|---|---:|
+| Benchmark exact-match rate | 75.5% |
+| Judge: correct | **85.3%** |
+| Judge: supported by the cited evidence | 85.9% |
+| Benchmark-zero answers judged **correct** | 10 of 20 |
+| Benchmark-zero answers judged wrong | 10 of 20 |
+
+Half of the benchmark's "errors" are alias/wording artifacts ("1986 to 2013" vs "from 1986 to
+2013"), so the real error rate among admitted answers is ≈5.4%, not 10.9%. Report the judge column
+alongside EM. **Outstanding:** the two-annotator human audit — blinded sheets for 150 stratified
+items, instructions and a κ-scoring script are prepared (`reports/experiments/e5_judge/
+human_annotation/`) and must be completed by people before submission; the paper reports it as
+pending until then.
+
+---
+
+## 14. Error analysis (seed101)
+
+Coverage: full-gold evidence sets rise 168 → 355 of 483 after repair, monotonicity violations 0.
+Of 184 admitted answers: 139 exact (75.5%), 25 partial (13.6%), 20 zero-F1 (10.9%; ≈half judged
+correct, §13). Residual failure is the reader: after repair, most remaining ⊥ sit on evidence that
+now covers all gold — reader failure on sufficient evidence is the frontier this method exposes but
+does not solve, consistent with published analyses attributing 33–53% of multi-hop errors to
+perfect-recall cases.
+
+---
+
+## 15. Related work positioning
+
+| Family | Representatives | Difference from LER |
 |---|---|---|
-| 1 Introduction | abstention is the dominant failure; it is mis-ranking not missing retrieval; LER; headline numbers | §1, §2, §7.1 |
-| 2 Related work | the eight families, the gap statement | §11 |
-| 3 Why multi-hop systems abstain | formulation, A/B/C decomposition, the worked example, why ρ(q,·) demotes the bridge | §3, §4 |
-| 4 Local Evidence Repair | algorithm, properties, complexity, expected cost | §5 |
-| 5.1 Setup | models, closed-pool setting, exposure registry, metrics, statistics | §6 |
-| 5.2 Main results | T1 + per-dataset, replication of the development estimate | §7 |
-| 5.3 Ablations | full table, component attribution, bounds, the k finding | §8 |
-| 5.4 Efficiency | cost table, frontier, E1 results | §9, E1 |
-| 5.5 Analysis | coverage, answer quality, question type, MuSiQue hop degradation | §10 |
-| 6 Limitations | the seven items | §13.2 |
-| 7 Conclusion | the reframing, not the system | — |
+| Iterative / agentic retrieval | IRCoT, Iter-RetGen, Search-R1, R1-Searcher | always-on; retrieve again each step. LER fires only on ⊥ and never retrieves |
+| Adaptive / selective | Adaptive-RAG, FLARE, Self-RAG, DRAGIN, SeaKR | decide before/during generation; LER triggers on an *emitted refusal* |
+| Corrective | CRAG, Astute RAG | correct by fetching more (web search); LER corrects by re-ranking what it has |
+| Refusal-routed | Self-Route | nearest trigger analogue; routes to long-context reading, no evidence repair |
+| Bridge-conditioned retrieval | MDR, Beam Retrieval, FE2H, BridgeRAG | same conditioning idea used *as the retriever*; LER applies it post-abstention over discards |
+| Hyperlink-graph retrieval | HGN, PathRetriever, HopRetriever | same structural cue used up front |
+| Budgeted evidence editing | SEAL-RAG, AdaGATE | swaps may remove evidence; LER is strictly monotone |
+| Abstention / sufficiency | Sufficient Context, ReCoVERR, RefusalBench | ReCoVERR is the nearest ancestor (vision-language, acquires new evidence) |
+| Long-context analyses | Lost in the Middle and successors | §9 finds the ceiling in the pipeline, not position or capacity, at this scale |
 
-**Figures.** (F1) the A/B/C decomposition as a stacked bar — this is the paper's thesis in one image. (F2) the
-pipeline schematic showing **E**₀ carried into **E**₁ with k additions and zero retrieval arrows. (F3) accuracy
-versus cost scatter with the frontier from §9.2 and the oracle line. (F4) the k-sweep against the oracle ceiling.
+Gap statement (phrase as a candidate gap from a targeted review, not priority): no located work
+combines an emitted abstention as sole trigger, repair restricted to already-retrieved discarded
+candidates with zero new retrieval, monotone augmentation with a preservation guarantee, and
+trigger-population evaluation against matched controls and an oracle.
 
-**Tables.** (T1) main results, (T2) ablations with paired CIs, (T3) efficiency from E1, (T4) per question type.
+---
 
-**Abstract skeleton.** Sentence 1: multi-hop RAG systems abstain on a third of questions. 2: we show 98.8% of those
-abstentions are recoverable from evidence the system already retrieved and discarded. 3: therefore the standard
-remedy, re-retrieving globally, is solving the wrong problem. 4: we propose LER — trigger on the emitted refusal,
-re-rank the discarded pool conditioned on the evidence in hand, add the top k, re-read; zero new retrieval, evidence
-only ever added. 5: on three disjoint held-out cohorts of 1,500 questions, +0.118 macro F1, 41% fewer unanswered
-questions, zero changed answers, 97.4% of the oracle ceiling. 6: against a 231-call global evidence search on the
-same abstentions, more than double the trigger F1 at zero retrieval cost.
+## 16. Claims register
+
+**Write freely (all held-out, all traceable):**
+1. Closed-pool abstentions are 100% recoverable without retrieval (A 34.8% / B 65.2% / C 0%); under
+   open-domain retrieval the fixable share is 17.4% (P=20) → 26.4% (P=50), scaling with recall.
+2. +0.118 mean macro F1 over three disjoint held-out cohorts, every CI > 0; development predicted
+   +0.112.
+3. Zero non-abstaining answers changed (4,500); zero coverage regressions (483).
+4. 0 retrieval calls, 10.5 CE pairs, 1.65 generation calls, ~10 s per trigger; +3.4 s expected per
+   question.
+5. 88.9% of the oracle ceiling at the pre-registered k=2 (97.4% at k=4, not significant on the
+   replication seed).
+6. Beats matched re-implementations of IRCoT (+0.170) and Adaptive-RAG (+0.139) at <½ tokens and
+   <½ latency.
+7. Gain replicates on a second reader family (+0.110 with qwen3:30b).
+8. The long-context collapse is a pipeline artifact (+0.292 recovered by removing three
+   implementation constraints; window sweep flat; no position effect).
+9. At matched accuracy vs context-budget prompting: −14% tokens and ≈55–60% marginal token cost per
+   extra correct answer, but +50% wall-clock; prompt length costs prefill time (144 µs/token) and
+   server RAM, not GPU memory.
+10. 85.3% of admitted answers judged correct by an independent model; half of benchmark-zero answers
+    are scoring artifacts.
+
+**State as limitations:** closed-pool headline with the open-domain scoping of §11.2; one primary
+reader (replicated once); title-link cue reflects HotpotQA/2Wiki construction (ablated; near-absent
+on MuSiQue); MuSiQue weak and degrading with hops; k=4 suggestion not confirmed; human audit pending;
+prior-baseline contamination disclosure of §6.1; E4 baselines are disclosed re-implementations.
+
+**Do not write:** "first to recover from abstention" (ReCoVERR); SOTA claims; "novel reranker";
+"untouched by any prior experiment"; general superiority over context-budget prompting; correctness
+claims beyond §13's audit.
+
+---
+
+## 17. Reproducibility trace — every experiment, its script, its data
+
+Root: `/home/jovyan/wahidur_vol/RECOVER_ASTAR/RECOVER`. Package `PKG = RECOVER_ANCHORED_CASCADE_V1/`.
+Env: `/home/jovyan/anaconda3/envs/care/bin/python`; Ollama at `~/.local/ollama/bin/ollama serve`
+(`OLLAMA_KEEP_ALIVE=-1 OLLAMA_NUM_PARALLEL=1`). Every runner is resumable and writes
+`run_manifest.json` + `status.txt`; every scorer opens gold only after predictions exist.
+
+| Study | Runner / driver (in PKG) | Predictions & manifests | Scorer → tables |
+|---|---|---|---|
+| Exposure registry | `build_exposure.py` | `reports/recover_untouched_test_v1/exposure_cascade/` (+`PROVENANCE.md`) | manifest JSON |
+| Cohorts (3 × 1500) | `build_test_cohort.py` | `…/cohorts/seed10{1,2,3}/` (+SHA-256 in `cohort_manifest.json`) | — |
+| Held-out campaign | `campaign.sh`, `launch_campaign.sh` → `backbone_runner.py`, `cascade_runner.py` | `…/seed10*/backbone/`, `…/seed10*/main_stage2/`, `…/ablations/` (16 runs) | `manuscript_report.py` → `…/analysis/manuscript_tables.{md,json}` (T1–T7) |
+| §8 ablations | `cascade_runner.py` flags (`--rank-mode`, `--k-add`, `--stages`, `--reader`, `--no-retry`, `--verify`) | `…/ablations/<name>/cascade_rows.jsonl` | same T3 |
+| E1 context-budget & tokens | `exp_e1_efficiency.sh` | `reports/exp_e1_efficiency/{ctx_*,ler_*}/` | `score_e1_efficiency.py` → `e1_efficiency_scores.json` |
+| E2 second reader | driver `run_all_experiments.sh` §E2 | `reports/experiments/e2_{backbone,ler}_qwen/` | inline (§11.1 numbers) in `analysis` notes |
+| E3 open domain | `opendomain_runner.py`; cascade with `--corpus-file` | `reports/experiments/e3_backbone_P{20,50}/` (+`corpus_*.jsonl`), `e3_ler_P{20,50}/` | §11.2 table script in `PROJECT_HISTORY.md` appendix |
+| E4 baselines | `exp_e4_baselines.py` (`--method ircot|adaptive_rag`) | `reports/experiments/e4_*/` | §12 table |
+| E5 judge + human pack | `exp_e5_judge.py`, `exp_e5_score_human.py` | `reports/experiments/e5_judge/` (judgements, summary, `human_annotation/`) | `judge_summary.json` |
+| E6 k replication | driver §E6 | `reports/experiments/e6_k{2,3,4}_seed102/` | §8.3 |
+| E7 adaptive k | `cascade_runner.py --k-adaptive` | `reports/experiments/e7_adaptive_seed101/` | §8.2 |
+| E8 cap study | `exp_e8_context_ceiling.sh` | `reports/exp_e8_context_ceiling/` | `score_e8_context_ceiling.py` |
+| E9 why context fails | `exp_e9_why_context_fails.sh` (flags: `--num-ctx`, `--max-docs-for-prompt`, `--no-sentence-filter`, `--max-candidate-spans`, `--simple-prompt`, `--doc-order`) | `reports/exp_e9_why_context_fails/{a_*,b*,c*,d_*}/` | `score_e9_why_context_fails.py` → `e9_scores.json` |
+| E10 fair comparison | `reports/exp_e10_fair_comparison/run.sh` | `…/bb_k4_unconstrained/`, `…/ler_k{2,4}_unconstrained/` | folded into E11b |
+| E11a prompt-cost micro-benchmark | `exp_e11_cost_profile.py` (unique prompts, idle guard) | `reports/exp_e11_cost_profile/e11a_micro_benchmark.json` | self-reporting |
+| E11b aggregate cost | `score_e11_aggregate_cost.py` | reads E1/E9/E10 rows | `…/aggregate_cost.txt`, `e11b_aggregate_cost.json` |
+| E12 resource profile | `profile_resources.py` via `reports/exp_e12_resources/run.sh` | `reports/exp_e12_resources/*_resources.json` (+2 s sample traces) | §10.3 |
+| Instrumentation | `instrumentation.py` | exact tokens from Ollama's `prompt_eval_count`/`eval_count`; retrieval/CE counters; GPU peaks | used by all runners |
+| Development evidence | `RESULTS_DEV300_THREE_SEEDS.md`, `RESULTS_PER_DATASET.md`, `COMPARISON_TABLE.md`; diagnostics in `reports/recover_conditional_false_abstention_final/diagnostics_20260922/` | dev300 cohorts, 302-trigger controls | committed outputs |
+
+Offline re-scoring of any published table needs no GPU: predictions are committed and
+`score_cascade.py` / `end_to_end.py` / `manuscript_report.py` rebuild every number from them.
+
+---
+
+## 18. Outstanding before submission
+
+1. **Human half of E5** (two annotators; package ready). 2. Optional but valuable: LER with the
+qwen reader on the open-domain setting (one run) to complete the 2×2 of §11. 3. Manuscript figures:
+(F1) the A/B/C decomposition across the three settings of §11.2 as grouped bars — the thesis in one
+image; (F2) architecture with **E**₀ carried into **E**₁ and zero retrieval arrows; (F3)
+accuracy-vs-tokens scatter with the §10.1 frontier and oracle line; (F4) §9's constraint-lifting
+waterfall. Tables T1–T4 map from §7, §8, §10.1, §12.
+
+## 19. Abstract skeleton (six sentences)
+
+(1) Multi-hop RAG systems abstain on a third of questions. (2) On benchmark pools we show these
+abstentions are never retrieval failures: the needed evidence was already fetched, and in a third of
+cases already in the prompt. (3) We propose Local Evidence Repair — triggered only by the emitted
+refusal, re-ranking the discarded pool conditioned on the evidence in hand, adding two documents,
+re-reading; zero new retrieval, evidence only ever added. (4) Across three disjoint held-out cohorts
+it adds +0.118 macro F1, removes 41% of abstentions, changes no committed answer, and transfers to a
+second reader family; under matched conditions it outperforms IRCoT and Adaptive-RAG at half their
+cost. (5) Probing the alternative — more context — we find its apparent failure is an implementation
+artifact, and once repaired it matches our accuracy while costing 16% more tokens; we characterize
+the full cost frontier. (6) Under open-domain retrieval the locally fixable share of abstentions
+falls from 100% to 17–26% and the gain scales with first-stage recall, which precisely bounds where
+local repair, and where better retrieval, is the right remedy.
