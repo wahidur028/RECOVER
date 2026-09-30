@@ -2,6 +2,12 @@
 
 **Cheap local evidence repair beats expensive global search when a multi-hop RAG system abstains.**
 
+> **Publication repository: [github.com/wahidur028/LER](https://github.com/wahidur028/LER)** — the
+> method's paper name is **Local Evidence Repair (LER)**. That repo is the self-contained,
+> hash-manifested copy (code, all experiment data, reports, `CONTINUITY.md` resume guide) intended
+> for release; this repo remains the original project's release tree. Overlapping content is kept in
+> sync between the two.
+
 A strong retrieve-rerank-read pipeline answers most multi-hop questions, but on roughly a third of
 HotpotQA / 2WikiMultihopQA / MuSiQue questions it returns the sentinel `NOT_FOUND`. We show that most of
 those abstentions are *false*: the answer is reachable from documents the system had already retrieved.
