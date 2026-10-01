@@ -182,12 +182,21 @@ results/prior_work/   the frozen reference and five-control rows of the prior sy
 
 ## Honest limitations
 
-* Development cohorts only; all three seeds were used by earlier experiments on this project.
-* One reader (gemma4, ~9B) and one retriever stack. No second model family, no open-domain corpus.
-* EM/F1 only. No human or LLM-judge correctness audit of the recovered answers.
-* Title-link-first ordering exploits the fact that HotpotQA and 2Wiki were constructed from Wikipedia hyperlinks. It
-  is ablated ([docs/RESULTS_DEV300_THREE_SEEDS.md](docs/RESULTS_DEV300_THREE_SEEDS.md) §3) and contributes almost
-  nothing on MuSiQue.
+(Current list: [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) §14. Earlier gaps — single reader,
+no held-out test, no correctness audit, no open-domain setting — were closed by the held-out campaign
+and studies E2, E3 and E5.)
+
+* The gain concentrates where the first pass has high recall but mis-selects; under open-domain
+  retrieval only 17–26% of abstentions are locally fixable (E3), so the method complements, not
+  replaces, better retrieval.
+* With the inherited document cap removed, a plain 16-document context ties it on accuracy (E10); the
+  remaining advantages are token cost, marginal cost per recovery, and working under the shipped cap.
+* The human half of the answer audit (two annotators) is still to be collected; the automatic-judge
+  half is done.
+* Title-link-first ordering exploits dataset structure: HotpotQA builds bridge questions along Wikipedia
+  hyperlinks, and 2WikiMultihopQA (built from Wikidata triples, not hyperlinks) requires the bridge entity to be
+  mentioned in the first passage. It is ablated ([docs/RESULTS_DEV300_THREE_SEEDS.md](docs/RESULTS_DEV300_THREE_SEEDS.md) §3)
+  and contributes almost nothing on MuSiQue.
 * MuSiQue remains weak: about 38 % of its questions are still unanswered after recovery.
 
 ## Datasets
