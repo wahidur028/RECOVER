@@ -111,7 +111,7 @@ A pass prints `All study-archive checks passed.` To open one study, run `python3
 | Fig. 6, S46–S54 | `artifacts/studies/alias_sensitivity_v1.zip` `outputs/tables_B/exclusion_results/`; `review_closure_v1.zip` `question_types/` | `verify.py` (saved estimates) |
 | Fig. 7, S29–S30 | `artifacts/studies/addexp_oct28_r2.zip`, `addexp_oct28_r2_linked_raw.zip` | `verify.py` (saved estimates) |
 | Fig. 8, S31–S36 | `artifacts/studies/full_v2_ablation_budget_qwen_judge.zip` `FULL_V2/qwen_c103/`, `FULL_V2/judge/` | `verify.py` (saved estimates) |
-| Fig. 9, S31–S33 | `artifacts/studies/av4_retrieved_pools.zip`, `av4_retrieval_provenance.zip` | `verify.py`; in the extracted `av4_retrieval_provenance_nov30/`: `python3.12 code/recheck_from_package.py --root .` |
+| Fig. 9, S31–S33 | `artifacts/studies/av4_retrieved_pools.zip`, `av4_retrieval_provenance.zip` | `verify.py`; in the extracted `av4_retrieval_provenance_nov30/`: `python3.12 code/recheck_from_package.py --root .` (install PyYAML to include check R6) |
 | S61–S64 | `artifacts/studies/dev_evidence.zip`, `protocols.zip` | Inspect the records |
 | S65–S68 | `artifacts/studies/alias_sensitivity_v1.zip` `outputs/tables_B/s17_results/` | Inspect the records |
 
