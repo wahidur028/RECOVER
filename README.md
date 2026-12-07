@@ -6,10 +6,10 @@ LER revisits an existing passage pool when the initial reader abstains. This rep
 
 ## Start with the main result
 
-If you have access to the private GitHub repository, use its **Code** menu to copy the clone URL. Substitute it for `PRIVATE_CLONE_URL` in the first command. If you received the handoff ZIP instead, unzip it and use `./LER-TKDE-review.bundle` as the clone URL. Both routes use the same branch and include the four replay archives.
+If you have access to the private GitHub repository, use its **Code** menu to copy the clone URL. Substitute it for `PRIVATE_CLONE_URL` in the first command. The review branch is `LER-Review`. It contains the four replay archives, the study packages and the primary inputs (about 450 MB). The earlier handoff bundle (`For_review`, commit `60d18fa`) contains only the four replay archives.
 
 ```sh
-git clone --branch For_review PRIVATE_CLONE_URL LER-TKDE-review
+git clone --branch LER-Review PRIVATE_CLONE_URL LER-TKDE-review
 cd LER-TKDE-review
 python3.12 -B verify.py
 ```
@@ -78,8 +78,43 @@ The commands above operate on recorded outputs. To inspect ranking, retry and ad
 python3.12 -B source/anchored_cascade/self_test.py
 ```
 
-For an actual model run, follow [the primary inference guide](INFERENCE.md). You need the three full 500-question JSONL files per cohort, the pinned reader and reranker, and the CUDA/Ollama environment. The [primary manifests](manifests/primary/) give the expected input and code digests. At handoff preparation, the nine full primary input files were still on the server-side collection list. Check the published branch's artifact inventory or request the exact files from the authors. The similarly named 100-question subsets inside the graph archive cannot run the full primary experiment. Fresh GPU answers and timings may vary with the serving session.
+For an actual model run, follow [the primary inference guide](INFERENCE.md). You need the three full 500-question JSONL files per cohort, the pinned reader and reranker, and the CUDA/Ollama environment. The nine full primary input files are in [artifacts/primary/cohorts/](artifacts/primary/README.md). The [primary manifests](manifests/primary/) give the expected input and code digests. Check the inputs, and redraw them from the included validation splits, with these commands:
 
-If you need to trace a CSV back to its original export, follow [the evidence rebuild instructions](REBUILD.md). A checksum or numerical mismatch makes the relevant command exit unsuccessfully. If a ZIP is missing, check that you cloned `For_review` and compare the filename with the [archive manifest](artifacts/SHA256SUMS).
+```sh
+for s in 101 102 103; do python3.12 -B primary_inference.py --cohort $s --data-dir artifacts/primary/cohorts/seed$s; done
+python3.12 -B check_studies.py --rebuild-cohorts
+```
+
+The similarly named 100-question subsets inside the graph archive cannot run the full primary experiment. Fresh GPU answers and timings may vary with the serving session.
+
+If you need to trace a CSV back to its original export, follow [the evidence rebuild instructions](REBUILD.md). A checksum or numerical mismatch makes the relevant command exit unsuccessfully. If a ZIP is missing, check that you cloned `LER-Review` and compare the filename with the archive manifests ([artifacts/SHA256SUMS](artifacts/SHA256SUMS), [artifacts/studies/SHA256SUMS](artifacts/studies/SHA256SUMS), [artifacts/primary/SHA256SUMS](artifacts/primary/SHA256SUMS)).
+
+## Find the retained records of each study
+
+The retained server records of each study are in one ZIP under [artifacts/studies/](artifacts/studies/). Each ZIP keeps the original folder names. [The artifact inventory](artifacts/INVENTORY.md) gives, for each study, the manuscript location, the number of questions and executions, the scoring variant, the expected values, the check level and the records that are not shared. First, check every archive:
+
+```sh
+python3.12 -B check_studies.py
+```
+
+A pass prints `All study-archive checks passed.` To open one study, run `python3.12 -m zipfile -e artifacts/studies/<package>.zip <new-directory>`.
+
+| Paper location | Location in this branch | Command that checks it |
+|---|---|---|
+| Table I, Fig. 2, S4–S16 | `artifacts/primary/cohorts/` (inputs); `artifacts/studies/primary_av2_av3.zip` (backbone, repair and request records); `alias_sensitivity_v1.zip` `outputs/summary/` (variant-B levels) | `verify.py`; `primary_inference.py` (above) |
+| Table II, S37–S45 | `evidence/matched.csv`; `artifacts/studies/closure_oct27.zip` `outputs/fourpolicy_policy_scores_B.csv`; `review_closure_v1.zip` `four_policy/`; `class_ab_v2.zip` | `verify.py --bootstrap` |
+| Table III, S5, S25–S28 | `artifacts/LER_ADAPTED_BASELINES_900_REPLAY_2026-12-01.zip`, `artifacts/LER_GO_V1_FULL_HANDOVER_2026-12-02.zip` | `replay_archive.py original-900`, `replay_archive.py graphs` |
+| Table IV, Fig. 4, S17–S24 | `artifacts/studies/full_v2_ablation_budget_qwen_judge.zip` `FULL_V2/ablations_c101/`, `ksweep_c102/`; `alias_variant_b_main.zip`; `historical/arms_v2_runner.py` | `verify.py` |
+| Fig. 3, S10, S55–S60 | `artifacts/studies/resource_accounting.zip`; `closure_oct27.zip` `outputs/rows/v2_costs_rows.csv`; `full_v2_e4_context_profiling.zip` `FULL_V2/profiling/` | `verify.py` |
+| Fig. 3(b), S18, S69–S74 | `artifacts/LER_COST_ANALYSIS_V2_WHOLE_POOL_2026-12-03.zip`, `artifacts/LER_COST_ANALYSIS_V1_2026-11-30.zip`; `artifacts/studies/common_reader_v1.zip`, `common_reader_v1_alias_scoring.zip`, `conditional_vs_always_on_v1.zip` | `replay_archive.py whole-pool`, `replay_archive.py cost-v1` |
+| Fig. 5 | `artifacts/studies/residual_abstention.zip` | `verify.py` |
+| Fig. 6, S46–S54 | `artifacts/studies/alias_sensitivity_v1.zip` `outputs/tables_B/exclusion_results/`; `review_closure_v1.zip` `question_types/` | `verify.py` (saved estimates) |
+| Fig. 7, S29–S30 | `artifacts/studies/addexp_oct28_r2.zip`, `addexp_oct28_r2_linked_raw.zip` | `verify.py` (saved estimates) |
+| Fig. 8, S31–S36 | `artifacts/studies/full_v2_ablation_budget_qwen_judge.zip` `FULL_V2/qwen_c103/`, `FULL_V2/judge/` | `verify.py` (saved estimates) |
+| Fig. 9, S31–S33 | `artifacts/studies/av4_retrieved_pools.zip`, `av4_retrieval_provenance.zip` | `verify.py`; in the extracted `av4_retrieval_provenance_nov30/`: `python3.12 code/recheck_from_package.py --root .` |
+| S61–S64 | `artifacts/studies/dev_evidence.zip`, `protocols.zip` | Inspect the records |
+| S65–S68 | `artifacts/studies/alias_sensitivity_v1.zip` `outputs/tables_B/s17_results/` | Inspect the records |
+
+**Warning:** Do not use `closure_oct27/work/verify_two_stage_tracked.py` for Table II. It can fall back to variant-A scores and still exit with success. Use `verify.py --bootstrap`.
 
 **Versions.** This package targets the December 3 manuscript, SHA-256 `6bf080d51fb24a3094516e75c9f4aec2819687a4aa729c1a2671d783ca382aec`. The implementation snapshot is [LER integration commit ce2b007](https://github.com/wahidur028/LER/tree/ce2b0072ca1156389b1a7ca6a5b2e83d21176f53).

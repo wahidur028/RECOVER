@@ -22,6 +22,7 @@ SOFTWARE.
 
 ---
 
-The benchmark subsets under data/ are redistributed under their own licenses:
-HotpotQA (CC BY-SA 4.0), 2WikiMultihopQA (Apache 2.0), MuSiQue (CC BY 4.0).
-See data/README.md.
+The benchmark records under artifacts/primary/ (and the benchmark questions and
+passages inside the archives under artifacts/) are redistributed under their own
+licenses: HotpotQA (CC BY-SA 4.0), 2WikiMultihopQA (Apache 2.0), MuSiQue (CC BY 4.0).
+See artifacts/primary/README.md. The MIT License above does not apply to them.

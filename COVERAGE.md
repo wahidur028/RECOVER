@@ -17,7 +17,7 @@ Use `python -B verify.py` unless a row gives an archive or the bootstrap option.
 
 ## Supplement lookup
 
-The directory names below are under `results/ler_tkde_validation_v1/` at the pinned upstream commit. They provide provenance for material beyond the default reviewer command. Some contain historical scoring as well as final variant B.
+The directory names below are the study folders of the experiment server (`reports/ler_tkde_validation_v1/`). Their retained records are in the study ZIPs under `artifacts/studies/`, and [artifacts/INVENTORY.md](artifacts/INVENTORY.md) gives the ZIP that holds each folder. Summary files of the same folders are under `results/ler_tkde_validation_v1/` at the pinned upstream commit. Some folders contain historical scoring as well as final variant B.
 
 | Supplement table(s) | Evidence |
 |---|---|

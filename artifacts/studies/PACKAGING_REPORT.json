@@ -1,0 +1,453 @@
+{
+ "primary_av2_av3": {
+  "folders": [
+   "AV2_AV3"
+  ],
+  "files_included": 27,
+  "bytes_included": 87686031,
+  "files_excluded": 4,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {
+   "process marker file": 4
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 15.95,
+  "zip_sha256": "8eb7e836382003573d437e8f5020a288d6404742453f64e05fa5fca3a5c42145",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "alias_sensitivity_v1": {
+  "folders": [
+   "alias_sensitivity_v1"
+  ],
+  "files_included": 485,
+  "bytes_included": 50847974,
+  "files_excluded": 47,
+  "bytes_excluded": 260126845,
+  "excluded_by_reason": {
+   "manuscript or agent instruction note": 12,
+   "process marker file": 26,
+   "python cache": 8,
+   "third-party benchmark download (re-obtainable; see INVENTORY.md)": 1
+  },
+  "symlinks": 800,
+  "symlinks_not_shared": 684,
+  "zip_mb": 6.78,
+  "zip_sha256": "18dbded3c6d751aa0538bdcd04dfe4667b580c2ca320ecb55f87e267f837e28b",
+  "scan_hits": [],
+  "scan_reviewed": [
+   [
+    "alias_sensitivity_v1/downloads/repo_main_commit.json",
+    "noreply@github.com",
+    "GitHub service address in the same record"
+   ],
+   [
+    "alias_sensitivity_v1/downloads/repo_main_commit.json",
+    "xanhhocntt@gmail.com",
+    "third-party public GitHub API record of the 2WikiMultihopQA source commit (upstream author metadata)"
+   ]
+  ]
+ },
+ "alias_variant_b_main": {
+  "folders": [
+   "alias_sensitivity_v1_variantB_main"
+  ],
+  "files_included": 16,
+  "bytes_included": 361511,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.08,
+  "zip_sha256": "ba330f3d854291d914c5b3f405807acb58ba8630eaf310379c8aa5fc0b10f6eb",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "class_ab_v2": {
+  "folders": [
+   "classAB_v2_oct26"
+  ],
+  "files_included": 43,
+  "bytes_included": 2407689,
+  "files_excluded": 1,
+  "bytes_excluded": 2187,
+  "excluded_by_reason": {
+   "manuscript wording suggestion (drafting note)": 1
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.22,
+  "zip_sha256": "9d73987eff46bea7021839dbb8a6e5d97cd3ba25aeb64e0979bf6206cffd72e1",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "residual_abstention": {
+  "folders": [
+   "residual_abstention_nov06"
+  ],
+  "files_included": 14,
+  "bytes_included": 4064481,
+  "files_excluded": 2,
+  "bytes_excluded": 41107,
+  "excluded_by_reason": {
+   "manuscript or agent instruction note": 1,
+   "python cache": 1
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.32,
+  "zip_sha256": "fb00ca0a298bbeafd4b08aa19c24c12b37f602db239346fb3a9bf5bc1d0fda2a",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "full_v2_ablation_budget_qwen_judge": {
+  "folders": [
+   "FULL_V2/README.md",
+   "FULL_V2/RESULTS_SUMMARY.md",
+   "FULL_V2/ablations_c101",
+   "FULL_V2/ksweep_c102",
+   "FULL_V2/qwen_c103",
+   "FULL_V2/judge"
+  ],
+  "files_included": 27,
+  "bytes_included": 118585136,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 10.04,
+  "zip_sha256": "88cab07bfb99ab3050537deb4710f1599be5ecf2b69d9b93e6380a1149526c46",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "closure_oct27": {
+  "folders": [
+   "closure_oct27"
+  ],
+  "files_included": 76,
+  "bytes_included": 10233583,
+  "files_excluded": 46,
+  "bytes_excluded": 3042927,
+  "excluded_by_reason": {
+   "manuscript bibliography or its patch (draft source)": 2,
+   "manuscript compile workspace (draft source, build logs, extracted text)": 36,
+   "manuscript or agent instruction note": 2,
+   "manuscript or supplement draft": 2,
+   "python cache": 4
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 1.24,
+  "zip_sha256": "dab72177b7079b6a9eaae71fb72ed76fa8f4149fd4612e5ba41ab9c6f2454b49",
+  "scan_hits": [],
+  "scan_reviewed": [
+   [
+    "closure_oct27/repo/REPO_STATE.md",
+    "git@github.com",
+    "SSH remote address of the LER code repository, not an e-mail address"
+   ]
+  ]
+ },
+ "addexp_oct28_r2": {
+  "folders": [
+   "addexp_v1_oct28_r2"
+  ],
+  "files_included": 142,
+  "bytes_included": 10902636,
+  "files_excluded": 6,
+  "bytes_excluded": 51811,
+  "excluded_by_reason": {
+   "manuscript or agent instruction note": 1,
+   "python cache": 3,
+   "record of an unrelated project (DCR) on the shared server": 2
+  },
+  "symlinks": 36,
+  "symlinks_not_shared": 0,
+  "zip_mb": 2.63,
+  "zip_sha256": "0a31b8dc839d30f1095b308957490defccbf3733061061f9bc41660c79262c24",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "av4_retrieved_pools": {
+  "folders": [
+   "AV4"
+  ],
+  "files_included": 44,
+  "bytes_included": 117863300,
+  "files_excluded": 3,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {
+   "process marker file": 3
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 33.36,
+  "zip_sha256": "5c69b64f14816ef621e574968a545df6cc8d634398dc66ed0143a420e5f74099",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "av4_retrieval_provenance": {
+  "folders": [
+   "av4_retrieval_provenance_nov30"
+  ],
+  "files_included": 46,
+  "bytes_included": 36279215,
+  "files_excluded": 5,
+  "bytes_excluded": 16790,
+  "excluded_by_reason": {
+   "python cache": 5
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 11.11,
+  "zip_sha256": "fe515fd6717b33e356da0e14730c61da2d33efd502519c18540d9c12ed96a64b",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "review_closure_v1": {
+  "folders": [
+   "review_closure_v1"
+  ],
+  "files_included": 226,
+  "bytes_included": 212478409,
+  "files_excluded": 15,
+  "bytes_excluded": 19300,
+  "excluded_by_reason": {
+   "process marker file": 13,
+   "python cache": 2
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 22.79,
+  "zip_sha256": "d187b6609988c639f33556853bd7c405b536c701562a5f6094f535017a0f801c",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "resource_accounting": {
+  "folders": [
+   "resource_accounting_nov24"
+  ],
+  "files_included": 9,
+  "bytes_included": 39569,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.02,
+  "zip_sha256": "fe87a8ef1b371e5d878a7f45edcca9d03e84aa77192f569345a8b3fc959864a0",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "dev_evidence": {
+  "folders": [
+   "dev_evidence_oct27"
+  ],
+  "files_included": 17,
+  "bytes_included": 917662,
+  "files_excluded": 1,
+  "bytes_excluded": 2329,
+  "excluded_by_reason": {
+   "manuscript wording suggestion (drafting note)": 1
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.24,
+  "zip_sha256": "34bf66d7b5dddd7964a96fe702784593235b45b2b360970519d1551dc2fd8998",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "common_reader_v1": {
+  "folders": [
+   "common_reader_v1"
+  ],
+  "files_included": 106,
+  "bytes_included": 494445872,
+  "files_excluded": 11,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {
+   "process marker file": 11
+  },
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 58.66,
+  "zip_sha256": "f47f73e847a27989503dd67357a9584e37b699951a6e11fe77afc334a4ad39f1",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "common_reader_v1_alias_scoring": {
+  "folders": [
+   "common_reader_v1_alias_scoring"
+  ],
+  "files_included": 51,
+  "bytes_included": 9607091,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 20,
+  "symlinks_not_shared": 0,
+  "zip_mb": 1.21,
+  "zip_sha256": "f46f4f29a6e8cd3c06c3db976fd86a636d6ed1f6e818102b19eb1f10c209cac9",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "conditional_vs_always_on_v1": {
+  "folders": [
+   "conditional_vs_always_on_v1"
+  ],
+  "files_included": 84,
+  "bytes_included": 175827250,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 39.1,
+  "zip_sha256": "8fcb2393daf7b4d2068dcf70d78076aa106622472f68d22c62f8fd3241b92739",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "protocols": {
+  "folders": [
+   "READER_CONTRACT.md",
+   "protocol_frozen.json"
+  ],
+  "files_included": 2,
+  "bytes_included": 6655,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.0,
+  "zip_sha256": "dc39fa945688145c6082a3ff69202a38ace541b9e8888fbcd51c205c3a37c147",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "addexp_oct28_r2_linked_raw": {
+  "folders": [
+   "addexp_v1_oct28/runs/study12/exec1/cohort101/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec1/cohort101/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec1/cohort102/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec1/cohort102/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec1/cohort103/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec1/cohort103/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec2/cohort101/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec2/cohort101/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec2/cohort102/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec2/cohort102/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec2/cohort103/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec2/cohort103/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec3/cohort101/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec3/cohort101/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec3/cohort102/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec3/cohort102/requests.jsonl",
+   "addexp_v1_oct28/runs/study12/exec3/cohort103/repair.jsonl",
+   "addexp_v1_oct28/runs/study12/exec3/cohort103/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec1/iterretgen/iterretgen.jsonl",
+   "addexp_v1_oct28/runs/study3/exec1/iterretgen/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec1/ler_backbone/backbone.jsonl",
+   "addexp_v1_oct28/runs/study3/exec1/ler_backbone/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec1/ler_repair/repair.jsonl",
+   "addexp_v1_oct28/runs/study3/exec1/ler_repair/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec2/iterretgen/iterretgen.jsonl",
+   "addexp_v1_oct28/runs/study3/exec2/iterretgen/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec2/ler_backbone/backbone.jsonl",
+   "addexp_v1_oct28/runs/study3/exec2/ler_backbone/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec2/ler_repair/repair.jsonl",
+   "addexp_v1_oct28/runs/study3/exec2/ler_repair/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec3/iterretgen/iterretgen.jsonl",
+   "addexp_v1_oct28/runs/study3/exec3/iterretgen/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec3/ler_backbone/backbone.jsonl",
+   "addexp_v1_oct28/runs/study3/exec3/ler_backbone/requests.jsonl",
+   "addexp_v1_oct28/runs/study3/exec3/ler_repair/repair.jsonl",
+   "addexp_v1_oct28/runs/study3/exec3/ler_repair/requests.jsonl"
+  ],
+  "files_included": 36,
+  "bytes_included": 309244986,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 28.63,
+  "zip_sha256": "f7dd981bbfa1edfbc5d59f3bb371b4f1dac1960e770e6442f3787dbe39cd6f29",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "full_v2_e4_context_profiling": {
+  "folders": [
+   "FULL_V2/e4",
+   "FULL_V2/context",
+   "FULL_V2/profiling",
+   "FULL_V2/microbench",
+   "FULL_V2/logs"
+  ],
+  "files_included": 248,
+  "bytes_included": 163109423,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 28.71,
+  "zip_sha256": "c68c093014df2ddca682b9f1fd5094a22b220d1a268021d742199dff80487c2e",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "alias_variant_b_supplement": {
+  "folders": [
+   "alias_sensitivity_v1_variantB_supplement"
+  ],
+  "files_included": 15,
+  "bytes_included": 2017628,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.22,
+  "zip_sha256": "c5e288548e1d53904b42893adcdd7e7944f988107bd9244605b82164c3807994",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "alias_sensitivity_r2_r3": {
+  "folders": [
+   "alias_sensitivity_v1_r2",
+   "alias_sensitivity_v1_r3"
+  ],
+  "files_included": 9,
+  "bytes_included": 47348,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.02,
+  "zip_sha256": "44693b4889a371dffb2a58862b7e53a74c486d8218e9d417250bf7d2f6be3928",
+  "scan_hits": [],
+  "scan_reviewed": []
+ },
+ "campaign_records": {
+  "folders": [
+   "README.md",
+   "RERUN_SCOPE.md",
+   "audit_reconciliation.csv",
+   "tests"
+  ],
+  "files_included": 4,
+  "bytes_included": 50840,
+  "files_excluded": 0,
+  "bytes_excluded": 0,
+  "excluded_by_reason": {},
+  "symlinks": 0,
+  "symlinks_not_shared": 0,
+  "zip_mb": 0.02,
+  "zip_sha256": "c8b9e6c7c853e6ebf57e9f147a11e933a17f2f76219471c1cf44d068df2a7f14",
+  "scan_hits": [],
+  "scan_reviewed": []
+ }
+}
