@@ -41,6 +41,16 @@ Run from this checkout using the original ZIP filenames below. Replace the `/pat
 
 **Read resource comparisons by study.** The Table III graph times, 38.57 and 56.55 seconds, are rounded lower bounds from index and query request plus embedding times. The default verification reconstructs them from per-question timing components. LLM counts include generation for indexing. In S10, conditional whole-pool rereading gives 50.6% repair-input and 17.6% total reader-token savings for LER. In S18, reading the whole pool from the first call gives 10.0% total reader-token savings for LER and 2.67 seconds longer observed policy time in separate serving sessions.
 
+## Trace the score exports
+
+To rebuild every bundled evidence CSV and its source digests, check out the recorded integration commit, extract the registered graph handover, and run:
+
+```sh
+python -B build_evidence.py --upstream /path/to/LER --graph-study /path/to/LER_GO_V1_FULL_HANDOVER_2026-12-02/study --out /path/to/new-evidence
+```
+
+The command compares rebuilt evidence with the release manifest. The graph archive supplies the four original timing components for each native question. All other projections come from the pinned Git tree.
+
 ## Method inspection and fresh inference
 
 The primary method is in `source/anchored_cascade/tkde_validation/v2_common.py` and `ler_v2_runner.py`. The repair reader is in `source/anchored_cascade/reader.py`. The publication configuration uses four initial passages, up to two additions, a 220-character digest prefix, a joint 512-token reranker limit, and a 1,800-character display limit per passage. Supplement S1 defines the retry and lexical admission rules. `historical/arms_v2_runner.py` is the executed cohort-1 ablation runner. `evidence/provenance.json` maps each projected evidence file back to the original records and SHA-256.
