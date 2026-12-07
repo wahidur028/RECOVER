@@ -1,0 +1,43 @@
+loc,row,col,B_unrounded
+tab:component-ablation,Question-only + title,Trigger F1,0.37535368179396283
+tab:component-ablation,Question-only + title,Trigger EM,0.32002992453812124
+tab:component-ablation,Question-only + title,Generations per abstention,1.6405919661733614
+tab:component-ablation,"Conditioned, no title",Trigger F1,0.35444074747353443
+tab:component-ablation,"Conditioned, no title",Trigger EM,0.2911462399167317
+tab:component-ablation,"Conditioned, no title",Generations per abstention,1.6786469344608879
+tab:component-ablation,Seeded random k=2,Trigger F1,0.20623072824477975
+tab:component-ablation,Seeded random k=2,Trigger EM,0.16074681238615665
+tab:component-ablation,Seeded random k=2,Generations per abstention,1.8181818181818181
+tab:component-ablation,LER (k=2),Trigger F1,0.4155383832491561
+tab:component-ablation,LER (k=2),Trigger EM,0.33791959406713507
+tab:component-ablation,LER (k=2),Generations per abstention,1.6236786469344608
+tab:reader-controls,Legacy reader contract,Trigger F1,0.30927691551227854
+tab:reader-controls,Legacy reader contract,Trigger EM,0.26242518865469683
+tab:reader-controls,Legacy reader contract,Generations per abstention,1.657505285412262
+tab:reader-controls,Binary verification,Trigger F1,0.2205344800485316
+tab:reader-controls,Binary verification,Trigger EM,0.17564402810304447
+tab:reader-controls,Binary verification,Generations per abstention,2.0274841437632136
+tab:reader-controls,Re-read only,Trigger F1,0.12989960100615838
+tab:reader-controls,Re-read only,Trigger EM,0.09722222222222221
+tab:reader-controls,Re-read only,Generations per abstention,1.8752642706131077
+tab:reader-controls,"k=2, no retry",Trigger F1,0.38850379533439644
+tab:reader-controls,"k=2, no retry",Trigger EM,0.3312190996617226
+tab:reader-controls,"k=2, no retry",Generations per abstention,1.0
+tab:reader-controls,"k=4, no retry",Trigger F1,0.3878779993534092
+tab:reader-controls,"k=4, no retry",Trigger EM,0.32051782461618533
+tab:reader-controls,"k=4, no retry",Generations per abstention,1.0
+tab:reader-controls,LER (k=2),Trigger F1,0.4155383832491561
+tab:reader-controls,LER (k=2),Trigger EM,0.33791959406713507
+tab:reader-controls,LER (k=2),Generations per abstention,1.6236786469344608
+tab:component-ablation,LER minus Question-only + title,F1 difference,0.04018470145519326
+tab:component-ablation,LER minus Question-only + title,95% CI low,0.00863583138173302
+tab:component-ablation,LER minus Question-only + title,95% CI high,0.07408925318761385
+tab:component-ablation,"LER minus Conditioned, no title",F1 difference,0.061097635775621724
+tab:component-ablation,"LER minus Conditioned, no title",95% CI low,0.03113778298204527
+tab:component-ablation,"LER minus Conditioned, no title",95% CI high,0.0917935206869633
+tab:reader-controls,"LER minus k=2, no retry",F1 difference,0.027034587914759656
+tab:reader-controls,"LER minus k=2, no retry",95% CI low,0.0019712054938440583
+tab:reader-controls,"LER minus k=2, no retry",95% CI high,0.05294691647150663
+tab:reader-controls,"LER minus k=4, no retry",F1 difference,0.027660383895746894
+tab:reader-controls,"LER minus k=4, no retry",95% CI low,-0.0007978208797880965
+tab:reader-controls,"LER minus k=4, no retry",95% CI high,0.05792024460057247

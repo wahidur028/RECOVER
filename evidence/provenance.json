@@ -1,0 +1,60 @@
+{
+  "primary.csv": {
+    "source": "results/ler_tkde_validation_v1/alias_sensitivity_v1/outputs/summary/main_recovery.csv",
+    "sha256": "df6890af81130b72a9faa3e3da63ee3ca8b9898b3e2264c1dfcd8ae6e45352d5"
+  },
+  "triggers.csv": {
+    "source": "results/ler_tkde_validation_v1/residual_abstention_nov06/records/triggers_1462.csv",
+    "sha256": "fe12526d8cd7b4d3d3d1c11ccfad2416710c4d8a1927527a5d546de10991dbf8"
+  },
+  "matched.csv": {
+    "source": "results/ler_tkde_validation_v1/closure_oct27/outputs/fourpolicy_policy_scores_B.csv",
+    "sha256": "82e926dbd4490e5cd42d7951a1537767dcccdc75f4ecd777a77583d99f09d4b7"
+  },
+  "baselines.csv": {
+    "source": "results/ler_tkde_validation_v1/graph_ontology_baselines_v1/analysis/per_question_go.csv",
+    "sha256": "c8ab765e4096505bf54cad5b7dcb8c63e5acbbdac07164947fb62b461d604e7f"
+  },
+  "common.csv": {
+    "source": "results/ler_tkde_validation_v1/cost_analysis_v2/export/per_question.csv",
+    "sha256": "c76e0ca07579bb7c6e4a400a65439bf505516878c393067a35b1b3254ed301dd"
+  },
+  "ablation.csv": {
+    "source": "results/ler_tkde_validation_v1/alias_sensitivity_v1_variantB_main/variant_B_main_values.csv",
+    "sha256": "02a1b0981dc00d09f8659014c30e866e959a988426e6701b1ab29eb9a21b06a4"
+  },
+  "support.csv": {
+    "source": "results/ler_tkde_validation_v1/classAB_v2_oct26/tables/rows_fourpolicy.csv",
+    "sha256": "ad94f08101d9b4e6b441b52c27868debce34429dac06aac49dcea6d90e89ff5f"
+  },
+  "repair_cost.csv": {
+    "source": "results/ler_tkde_validation_v1/closure_oct27/outputs/rows/v2_costs_rows.csv",
+    "sha256": "eb106ee73562ad410e811e7faa13f1a40817ac2d0c9fbc16d880f08aab522471"
+  },
+  "exclusion.csv": {
+    "source": "results/ler_tkde_validation_v1/alias_sensitivity_v1/outputs/tables_B/exclusion_results/paired_contrasts.csv",
+    "sha256": "225b106b441ae3a273cfc15ab6ed59c7370b23c507e953a1c120776783e004d9"
+  },
+  "title.csv": {
+    "source": "results/ler_tkde_validation_v1/addexp_v1_oct28_r2/PRIMARY_CONTRASTS.csv",
+    "sha256": "ada211a24fe7afa207fd6b7c4d135c32c0903e17a278b2bb334a7b8ef1dbe86e"
+  },
+  "transfer_budget.csv": {
+    "source": "results/ler_tkde_validation_v1/alias_sensitivity_v1_variantB_main/variant_B_main_values.csv",
+    "sha256": "02a1b0981dc00d09f8659014c30e866e959a988426e6701b1ab29eb9a21b06a4"
+  },
+  "baseline_tokens.csv": {
+    "source": "results/ler_tkde_validation_v1/resource_accounting_nov24/outputs/main_policy_resources.json",
+    "sha256": "0ed5849dcc230774ab35b6ff85d6b1abda8f70f9570666c38f41fcc4d566ba05"
+  },
+  "graph_timers.csv": [
+    {
+      "source": "study/runs/hipporag_N/rows.jsonl",
+      "sha256": "46cf1037bcdc90c4aca4ec354dca20ca8fb4385b4328e1d443977949522ae2f1"
+    },
+    {
+      "source": "study/runs/ograg_T/rows.jsonl",
+      "sha256": "f1d40ca5bd7ee50340ec0c06116af86b30c629a2202db124e74aca2f02c35554"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+loc,row,col,B_unrounded
+tab:budget-ablation,k=1,Trigger F1,0.31947409754786804
+tab:budget-ablation,k=2 (LER),Trigger F1,0.4155383832491561
+tab:budget-ablation,k=3,Trigger F1,0.4293752543752544
+tab:budget-ablation,k=4,Trigger F1,0.44724429876654703
+tab:budget-ablation,Adaptive k (1-4),Trigger F1,0.3347838282947573
+tab:budget-ablation,Gold-prioritized k=2,Trigger F1,0.4731022354997765
+tab:generalization,Gemma 4 E4B (cohort 3),F1 RAG,0.5138979139711338
+tab:generalization,Gemma 4 E4B (cohort 3),F1 LER,0.6486697754429953
+tab:generalization,Closed pool (cohort 1),F1 RAG,0.5172917603690851
+tab:generalization,Closed pool (cohort 1),F1 LER,0.6296600106373352
+tab:generalization,Qwen3-30B-A3B (cohort 3),F1 RAG,0.5843200546729959
+tab:generalization,Qwen3-30B-A3B (cohort 3),F1 LER,0.6954816227345639
+tab:generalization,"Open, P=20 (cohort 1)",F1 RAG,0.3807160800397109
+tab:generalization,"Open, P=20 (cohort 1)",F1 LER,0.4154300771537081
+tab:generalization,"Open, P=50 (cohort 1)",F1 RAG,0.38177458717752843
+tab:generalization,"Open, P=50 (cohort 1)",F1 LER,0.4355783311459784
