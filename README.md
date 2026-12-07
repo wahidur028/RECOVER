@@ -9,8 +9,8 @@ LER revisits an existing passage pool when the initial reader abstains. This rep
 If you have access to the private GitHub repository, use its **Code** menu to copy the clone URL. Substitute it for `PRIVATE_CLONE_URL` in the first command. The review branch is `LER-Review`. It contains the four replay archives, the study packages and the primary inputs (about 450 MB). The earlier handoff bundle (`For_review`, commit `60d18fa`) contains only the four replay archives.
 
 ```sh
-git clone --branch LER-Review PRIVATE_CLONE_URL LER-TKDE-review
-cd LER-TKDE-review
+git clone --branch LER-Review PRIVATE_CLONE_URL LER-review
+cd LER-review
 python3.12 -B verify.py
 ```
 
